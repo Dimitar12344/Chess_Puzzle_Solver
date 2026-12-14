@@ -1,0 +1,25 @@
+{
+  "name": "chess-puzzle-solver",
+  "version": "1.0.0",
+  "description": "Mate-in-N puzzle solver and tactical search engine written from scratch in TypeScript",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc",
+    "solve": "tsx scripts/solve.ts",
+    "perft": "tsx scripts/perft.ts"
+  },
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
