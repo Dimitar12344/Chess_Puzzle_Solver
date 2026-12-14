@@ -8,7 +8,6 @@ export interface Highlight {
   to: number;
 }
 
-/** Renders a Position into a container as an 8x8 grid of squares. */
 export class BoardView {
   flipped = false;
 

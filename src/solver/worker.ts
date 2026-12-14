@@ -12,7 +12,6 @@ export type WorkerMessage =
   | { type: 'result'; result: MateResult }
   | { type: 'error'; message: string };
 
-/** Runs the solver off the main thread so the UI stays responsive during long searches. */
 self.onmessage = (e: MessageEvent<SolveRequest>) => {
   const { fen, maxMoves, timeLimitMs } = e.data;
   const post = (msg: WorkerMessage) => self.postMessage(msg);

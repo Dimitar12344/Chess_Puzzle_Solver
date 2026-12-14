@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Position, START_FEN } from '../src/engine/position';
 import { perft } from '../src/engine/perft';
 
-// Reference counts from https://www.chessprogramming.org/Perft_Results
+// numbers from https://www.chessprogramming.org/Perft_Results
 const CASES: [string, string, number, number][] = [
   ['start position', START_FEN, 4, 197_281],
   ['kiwipete (castling, pins, en passant)', 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 3, 97_862],

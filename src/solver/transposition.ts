@@ -1,10 +1,4 @@
-/**
- * Fixed-size transposition table for the mate solver, backed by one Int32Array.
- * Each slot stores the 64-bit position hash plus two bounds learned so far:
- *   mateIn:  smallest n proven to force mate (0 = unknown)
- *   noMate:  largest n proven NOT to force mate (0 = unknown)
- * Replacement is always-replace, which is simple and works well for mate search.
- */
+// Slot layout: [hashLo, hashHi, mates-in (0 = unknown), no mate up to]. Always replace.
 export class MateTable {
   private readonly data: Int32Array;
   private readonly mask: number;
@@ -15,7 +9,6 @@ export class MateTable {
     this.mask = (1 << log2Size) - 1;
   }
 
-  /** Returns true/false if the table already decides "mate in <= n", or null if unknown. */
   probe(lo: number, hi: number, n: number): boolean | null {
     const i = (lo & this.mask) * 4;
     const d = this.data;

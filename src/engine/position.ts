@@ -23,11 +23,6 @@ interface Undo {
 
 export class FenError extends Error {}
 
-/**
- * Mutable chess position on a 0x88 board with incremental Zobrist hashing.
- * makeMove/unmakeMove are designed for search: no allocation on the hot path
- * beyond the undo record.
- */
 export class Position {
   board = new Uint8Array(128);
   turn: Color = WHITE;
@@ -94,7 +89,7 @@ export class Position {
         this.castling |= bit;
       }
     }
-    // Drop rights that the piece placement contradicts, so search never castles illegally.
+    // ignore castling rights if the king/rook isn't actually there
     const wK = this.board[4] === makePiece(KING, WHITE);
     const bK = this.board[116] === makePiece(KING, BLACK);
     if (!wK || this.board[7] !== makePiece(ROOK, WHITE)) this.castling &= ~CASTLE_WK;
@@ -176,10 +171,8 @@ export class Position {
     this.hashHi ^= Z_PIECE_HI[i];
   }
 
-  /** True if `sq` is attacked by any piece of color `by`. */
   isAttacked(sq: number, by: Color): boolean {
     const b = this.board;
-    // Pawns: look backwards from the target along the attacker's capture diagonals.
     const pawn = makePiece(PAWN, by);
     const back = by === WHITE ? -16 : 16;
     if (onBoard(sq + back - 1) && b[sq + back - 1] === pawn) return true;
@@ -221,7 +214,7 @@ export class Position {
     return this.isAttacked(this.kings[color], (color ^ 1) as Color);
   }
 
-  /** Pseudo-legal moves: may leave own king in check. Filtered by legalMoves(). */
+  // can leave our own king in check, makeMove() catches that
   pseudoMoves(capturesOnly = false): number[] {
     const moves: number[] = [];
     const b = this.board;
@@ -324,7 +317,7 @@ export class Position {
     }
   }
 
-  /** Plays a pseudo-legal move. Returns false (and undoes it) if it leaves the mover in check. */
+  // returns false (and undoes the move) if it was illegal
   makeMove(m: number): boolean {
     const b = this.board;
     const from = moveFrom(m);
@@ -441,7 +434,6 @@ export class Position {
     return out;
   }
 
-  /** True if the side to move has at least one legal move. Stops at the first one found. */
   hasLegalMove(): boolean {
     for (const m of this.pseudoMoves()) {
       if (this.makeMove(m)) {
@@ -460,7 +452,6 @@ export class Position {
     return !this.inCheck() && !this.hasLegalMove();
   }
 
-  /** Bare kings, K+minor vs K, or K+B vs K+B with same-colored bishops. */
   isInsufficientMaterial(): boolean {
     const minors: { type: number; sqColor: number }[] = [];
     for (let sq = 0; sq < 128; sq++) {
@@ -474,7 +465,6 @@ export class Position {
     return minors.every((p) => p.type === BISHOP && p.sqColor === minors[0].sqColor);
   }
 
-  /** True if the current position occurred earlier in this line since the last irreversible move. */
   isRepetition(): boolean {
     const h = this.history;
     for (let i = h.length - 2, n = 2; i >= 0 && n <= this.halfmove; i -= 2, n += 2) {

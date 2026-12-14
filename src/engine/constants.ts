@@ -1,17 +1,6 @@
-/**
- * Core constants and bit-level encodings.
- *
- * Board: 0x88 layout. Square index = rank * 16 + file, so a1 = 0, h1 = 7, a8 = 112, h8 = 119.
- * Any index with (sq & 0x88) !== 0 is off the board, which makes edge detection a single AND.
- *
- * Piece: type | (color << 3). White pieces are 1..6, black pieces are 9..14, empty is 0.
- *
- * Move: packed into one 32-bit integer so move lists are plain number arrays.
- *   bits 0-6   from square
- *   bits 7-13  to square
- *   bits 14-16 promotion piece type (0 = none)
- *   bits 17-20 flags (capture, double push, en passant, castle)
- */
+// 0x88 board: sq = rank * 16 + file. sq & 0x88 is nonzero when off the board.
+// piece = type | (color << 3)
+// move = from | to << 7 | promo << 14 | flags << 17
 
 export type Color = 0 | 1;
 export const WHITE: Color = 0;
@@ -70,13 +59,12 @@ export const isCapture = (m: number): boolean => (moveFlags(m) & FLAG_CAPTURE) !
 
 export const PIECE_CHARS = ' pnbrqk';
 
-/** FEN letter for a piece code: uppercase for white, lowercase for black. */
 export function pieceChar(piece: number): string {
   const c = PIECE_CHARS[pieceType(piece)];
   return pieceColor(piece) === WHITE ? c.toUpperCase() : c;
 }
 
-/** Castling rights that survive a move touching each square. */
+// rights left after a move touches this square
 export const CASTLE_MASK = new Uint8Array(128).fill(15);
 CASTLE_MASK[0] = 15 & ~CASTLE_WQ; // a1
 CASTLE_MASK[7] = 15 & ~CASTLE_WK; // h1

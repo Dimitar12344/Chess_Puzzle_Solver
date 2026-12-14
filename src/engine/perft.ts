@@ -1,6 +1,5 @@
 import { Position } from './position';
 
-/** Counts leaf nodes of the legal move tree to `depth`. The standard move generator correctness test. */
 export function perft(pos: Position, depth: number): number {
   if (depth === 0) return 1;
   let nodes = 0;

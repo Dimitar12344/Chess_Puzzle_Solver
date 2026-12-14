@@ -3,27 +3,13 @@ import { toSan, toUci } from '../engine/notation';
 import { Position } from '../engine/position';
 import { MateTable } from './transposition';
 
-/**
- * Forced-mate solver.
- *
- * The question "can the side to move force mate in n?" is an AND/OR tree:
- *   attacker node (OR):  some move leads to a defender node that loses
- *   defender node (AND): every reply leads to an attacker node that still mates
- * Unlike a minimax engine there is no evaluation function, so every answer is a proof.
- *
- * Techniques:
- *   - iterative deepening on n, so the first result found is the shortest mate
- *   - on the attacker's final move only checking moves can mate, so quiet moves are skipped
- *   - move ordering: checks first, then fewest defender replies (mobility restriction)
- *   - defender ordering: replies that refuted a sibling line are tried first ("killer" defences)
- *   - Zobrist transposition table that stores proven upper and lower bounds on n
- */
+// Mate search. Attacker nodes need one move that works, defender nodes need every
+// reply to lose. Depth goes up one move at a time so the first hit is the shortest mate.
 
 export interface MateOptions {
   maxMoves?: number;
   timeLimitMs?: number;
-  /** Keep testing root moves after the first key to report every solution (cook detection). */
-  findAllKeys?: boolean;
+  findAllKeys?: boolean; // keep going after the first key, to catch cooks
   onProgress?: (p: MateProgress) => void;
 }
 
@@ -42,12 +28,9 @@ export interface Variation {
 export interface MateResult {
   status: 'mate' | 'none' | 'timeout' | 'game-over';
   mateIn: number;
-  /** SAN of every first move that forces mate in `mateIn`. More than one = the puzzle is cooked. */
   keys: string[];
   keyUci: string[];
-  /** Main line: attacker's key move, the longest defence, and so on to mate. */
   line: string[];
-  /** For the first key move, each defender reply and how fast the attacker still mates. */
   variations: Variation[];
   nodes: number;
   ttHits: number;
@@ -63,7 +46,7 @@ export class MateSolver {
   private nodes = 0;
   private deadline = Infinity;
   private start = 0;
-  /** Defender replies that refuted an attacker move, per remaining depth. */
+  // defender moves that refuted something recently, indexed by depth
   private killers: number[][] = [];
 
   solve(fen: string, opts: MateOptions = {}): MateResult {
@@ -105,7 +88,7 @@ export class MateSolver {
           result.mateIn = n;
           result.keys = keys.map((m) => toSan(this.pos, m));
           result.keyUci = keys.map(toUci);
-          this.deadline = Infinity; // proof exists; extracting the line is cheap
+          this.deadline = Infinity; // already solved, don't time out building the line
           result.line = this.principalLine(keys[0], n);
           result.variations = this.variations(keys[0], n);
           break;
@@ -129,7 +112,6 @@ export class MateSolver {
     if ((++this.nodes & 4095) === 0 && performance.now() > this.deadline) throw new Timeout();
   }
 
-  /** Attacker to move. Can they force mate within n moves? */
   private attackerMates(n: number): boolean {
     this.tick();
     const p = this.pos;
@@ -162,12 +144,11 @@ export class MateSolver {
     return result;
   }
 
-  /** Defender to move, attacker has just used one of their n moves. Does every reply still lose? */
   private defenderLoses(n: number): boolean {
     this.tick();
     const p = this.pos;
     const replies = p.legalMoves();
-    if (replies.length === 0) return p.inCheck(); // mate wins, stalemate does not
+    if (replies.length === 0) return p.inCheck(); // stalemate doesn't count
     if (n === 1) return false;
 
     const killers = this.killers[n];
@@ -187,10 +168,7 @@ export class MateSolver {
     return true;
   }
 
-  /**
-   * Checks first, then captures/promotions, then quiet moves.
-   * Within checks, moves that leave the defender fewer replies come first.
-   */
+  // checks first (fewest replies first), then captures/promotions, then the rest
   private orderAttacker(moves: number[], n: number): number[] {
     const p = this.pos;
     const scored = moves.map((m) => {
@@ -209,13 +187,11 @@ export class MateSolver {
     return scored.map((x) => x.m);
   }
 
-  /** Shortest n (1..max) such that the attacker to move mates in n, or 0. */
   private exactMate(max: number): number {
     for (let k = 1; k <= max; k++) if (this.attackerMates(k)) return k;
     return 0;
   }
 
-  /** Longest defence after the key, then the attacker's quickest mate, repeated to the end. */
   private principalLine(key: number, n: number): string[] {
     const p = this.pos;
     const line: string[] = [toSan(p, key)];
@@ -225,7 +201,7 @@ export class MateSolver {
     while (remaining > 0) {
       const replies = p.legalMoves();
       if (replies.length === 0) break;
-      // Defender: choose the reply that delays mate longest.
+      // defender picks whatever survives longest
       let best = replies[0];
       let bestLen = -1;
       for (const r of replies) {
@@ -241,7 +217,6 @@ export class MateSolver {
       p.makeMove(best);
       played++;
       remaining = bestLen;
-      // Attacker: choose a move that keeps the shortest mate.
       const next = this.mateMove(remaining);
       if (next === null) break;
       line.push(toSan(p, next));

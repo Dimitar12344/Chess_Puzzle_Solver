@@ -18,7 +18,7 @@ const statusEl = $('status');
 const resultEl = $('result');
 
 let rootFen = '';
-/** Positions along the displayed line: index 0 is the puzzle, index k is after k half-moves. */
+// frames[0] is the puzzle, frames[k] is after k plies
 let frames: { pos: Position; last?: Highlight }[] = [];
 let frame = 0;
 let worker: Worker | null = null;

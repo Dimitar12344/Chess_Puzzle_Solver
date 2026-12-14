@@ -4,13 +4,11 @@ import {
 } from './constants';
 import { Position } from './position';
 
-/** Long algebraic notation used by UCI engines, e.g. e2e4, e7e8q. */
 export function toUci(m: number): string {
   const p = movePromotion(m);
   return squareName(moveFrom(m)) + squareName(moveTo(m)) + (p ? PIECE_CHARS[p] : '');
 }
 
-/** Standard algebraic notation (Nf3, exd5, O-O, e8=Q#) for a legal move in `pos`. */
 export function toSan(pos: Position, m: number): string {
   const from = moveFrom(m);
   const to = moveTo(m);
@@ -25,7 +23,6 @@ export function toSan(pos: Position, m: number): string {
       if (isCapture(m)) san += 'abcdefgh'[fileOf(from)];
     } else {
       san += PIECE_CHARS[type].toUpperCase();
-      // Disambiguate when another piece of the same type can reach the same square.
       const rivals = pos.legalMoves().filter(
         (o) => o !== m && moveTo(o) === to && moveFrom(o) !== from &&
           pieceType(pos.board[moveFrom(o)]) === type,
@@ -50,7 +47,7 @@ export function toSan(pos: Position, m: number): string {
   return san;
 }
 
-/** Finds the legal move matching a UCI or SAN string, or null if there is none. */
+// accepts UCI (e2e4) or SAN (Nf3)
 export function parseMove(pos: Position, text: string): number | null {
   const clean = text.trim().replace(/[+#!?]/g, '').replace(/0/g, 'O');
   for (const m of pos.legalMoves()) {
