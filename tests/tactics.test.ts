@@ -50,11 +50,18 @@ describe('win-material puzzles', () => {
   it.each(TACTICS.map((p) => [p.name, p.fen] as const))('%s has one clear winning move (%s)', (_name, fen) => {
     const pos = Position.fromFen(fen);
     const start = materialBalance(pos, pos.turn);
-    const { scores, complete } = new TacticSearch().scoreRootMoves(fen, TACTIC_DEPTH, undefined, 8000);
+    const search = new TacticSearch();
+    const best = search.search(fen, { maxDepth: TACTIC_DEPTH, timeLimitMs: Infinity });
+    const margin = 200;
+    // Every legal first move must be checked. Prune only once a defence
+    // proves the move cannot come within the required margin.
+    const { scores, complete } = search.scoreRootMoves(fen, TACTIC_DEPTH, undefined, Infinity, best.score - margin);
     expect(complete).toBe(true);
+    expect(scores[0].uci).toBe(best.bestUci);
+    expect(scores[0].score).toBe(best.score);
     expect(isMateScore(scores[0].score)).toBe(false);
     expect(scores[0].score - start).toBeGreaterThanOrEqual(WIN_MARGIN);
-    expect(scores[0].score - scores[1].score).toBeGreaterThanOrEqual(200);
+    expect(scores[0].score - scores[1].score).toBeGreaterThanOrEqual(margin);
   });
 });
 

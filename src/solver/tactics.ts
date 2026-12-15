@@ -143,12 +143,14 @@ export class TacticSearch {
     return result;
   }
 
-  // Score every root move with a full-width search. Sorted best first.
+  // Scores are exact above the optional floor. If we only need to prove a
+  // margin, a single defence holding a move to the floor is sufficient.
   scoreRootMoves(
     fen: string,
     depth: number,
     only?: number[],
     timeLimitMs = 3000,
+    floor = -INF,
   ): { scores: RootScore[]; complete: boolean } {
     this.reset(fen, timeLimitMs);
     const moves = only ?? this.pos.legalMoves();
@@ -158,7 +160,7 @@ export class TacticSearch {
     try {
       for (const m of this.order(moves, -1)) {
         this.pos.makeMove(m);
-        const score = -this.negamax(depth - 1, 1, -INF, INF);
+        const score = Math.max(floor, -this.negamax(depth - 1, 1, -INF, -floor));
         this.pos.unmakeMove();
         scores.push({ move: m, uci: toUci(m), score });
       }
