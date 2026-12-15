@@ -30,7 +30,7 @@ let frames: Frame[] = [];
 let frame = 0;
 let worker: Worker | null = null;
 
-for (const [i, p] of PUZZLES.entries()) sample.add(new Option(p.name, String(i)));
+for (const [i, p] of PUZZLES.entries()) sample.add(new Option(`${p.name} · mate in ${p.mateIn}`, String(i)));
 sample.add(new Option('Custom', 'custom'));
 
 function loadFen(fen: string): boolean {
@@ -210,7 +210,9 @@ function solve(): void {
 
 sample.onchange = () => {
   if (sample.value === 'custom') return;
-  fenInput.value = PUZZLES[Number(sample.value)].fen;
+  const p = PUZZLES[Number(sample.value)];
+  fenInput.value = p.fen;
+  $<HTMLSelectElement>('depth').value = String(Math.max(3, p.mateIn));
   loadFen(fenInput.value);
   statusEl.textContent = 'Ready.';
 };

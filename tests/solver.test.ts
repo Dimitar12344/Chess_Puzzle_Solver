@@ -55,10 +55,10 @@ describe('mate solver', () => {
     expect(r.elapsedMs).toBeLessThan(1500);
   });
 
-  it.each(PUZZLES.map((p) => [p.name, p.fen]))('solves sample puzzle: %s', (name, fen) => {
-    const expected = Number(name.match(/mate in (\d)/)![1]);
-    const r = solveMate(fen, { maxMoves: expected });
+  it.each(PUZZLES.map((p) => [p.name, p.fen, p.mateIn] as const))('solves sample puzzle: %s', (_name, fen, expected) => {
+    const r = solveMate(fen, { maxMoves: expected, findAllKeys: true });
     expect(r.status).toBe('mate');
     expect(r.mateIn).toBe(expected);
+    expect(r.keys).toHaveLength(1);
   });
 });
