@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc",
     "solve": "tsx scripts/solve.ts",
-    "perft": "tsx scripts/perft.ts"
+    "perft": "tsx scripts/perft.ts",
+    "puzzles": "tsx scripts/generate-puzzles.ts"
   },
   "license": "MIT",
   "type": "module",

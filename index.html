@@ -43,8 +43,15 @@
       </section>
 
       <section class="panel">
-        <label for="sample">Sample puzzle</label>
+        <div class="label-row">
+          <label for="sample">Puzzle</label>
+          <span id="puzzle-count" class="count"></span>
+        </div>
         <select id="sample"></select>
+        <div class="row">
+          <button id="next-puzzle">Next puzzle</button>
+          <button id="random-puzzle">Random</button>
+        </div>
 
         <label for="fen">FEN</label>
         <textarea id="fen" rows="2" spellcheck="false"></textarea>

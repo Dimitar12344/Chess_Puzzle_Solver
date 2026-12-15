@@ -18,6 +18,7 @@ npm test                 # vitest
 npm run build            # typecheck + bundle
 npm run solve -- "<fen>" [maxMoves]
 npm run perft -- "<fen>" [depth]
+npm run puzzles          # regenerate the sample puzzles
 ```
 
 Example:
@@ -42,6 +43,12 @@ Search optimizations:
 - a transposition table that remembers both "mates in ≤ k" and "doesn't mate in ≤ k"
 
 The search runs in a Web Worker so the page stays responsive, and it can be stopped or limited by time.
+
+## Puzzles
+
+The site comes with 62 puzzles from mate in 1 to mate in 4. Eight are well-known positions. The rest come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups and keeps only the ones the solver proves have exactly one winning first move. The test suite checks every puzzle again.
+
+**Computer opponent** (`src/solver/opponent.ts`). When you play moves on the board, the computer answers for the other side. It takes its own quick mate if it has one, otherwise avoids being mated for as long as it can, and otherwise plays the best move by material.
 
 ## Limitations
 

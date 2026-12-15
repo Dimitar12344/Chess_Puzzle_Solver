@@ -35,8 +35,23 @@ let npcWorker: Worker | null = null;
 let npcRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
-for (const [i, p] of PUZZLES.entries()) sample.add(new Option(`${p.name} · mate in ${p.mateIn}`, String(i)));
+// one group per mate length, numbered within the group
+const groups = new Map<number, HTMLOptGroupElement>();
+const counts = new Map<number, number>();
+for (const [i, p] of PUZZLES.entries()) {
+  let g = groups.get(p.mateIn);
+  if (!g) {
+    g = document.createElement('optgroup');
+    groups.set(p.mateIn, g);
+    sample.append(g);
+  }
+  const n = (counts.get(p.mateIn) ?? 0) + 1;
+  counts.set(p.mateIn, n);
+  g.append(new Option(`#${n} ${p.name}`, String(i)));
+}
+for (const [n, g] of groups) g.label = `Mate in ${n} (${counts.get(n)})`;
 sample.add(new Option('Custom', 'custom'));
+$('puzzle-count').textContent = `${PUZZLES.length} puzzles`;
 
 function loadFen(fen: string): boolean {
   try {
@@ -264,14 +279,24 @@ function solve(): void {
   worker.postMessage(req);
 }
 
-sample.onchange = () => {
-  if (sample.value === 'custom') return;
-  const p = PUZZLES[Number(sample.value)];
+function loadPuzzle(i: number): void {
+  const p = PUZZLES[i];
+  sample.value = String(i);
   fenInput.value = p.fen;
   $<HTMLSelectElement>('depth').value = String(Math.max(3, p.mateIn));
   loadFen(fenInput.value);
-  statusEl.textContent = 'Ready.';
+  const side = Position.fromFen(p.fen).turn === BLACK ? 'Black' : 'White';
+  statusEl.textContent = `${side} to move and mate in ${p.mateIn}.`;
+}
+
+sample.onchange = () => {
+  if (sample.value !== 'custom') loadPuzzle(Number(sample.value));
 };
+$('next-puzzle').onclick = () => {
+  const i = sample.value === 'custom' ? -1 : Number(sample.value);
+  loadPuzzle((i + 1) % PUZZLES.length);
+};
+$('random-puzzle').onclick = () => loadPuzzle(Math.floor(Math.random() * PUZZLES.length));
 fenInput.oninput = () => {
   sample.value = 'custom';
   loadFen(fenInput.value);
@@ -303,6 +328,5 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') goTo(frame + 1);
 });
 
-fenInput.value = PUZZLES[2].fen;
-sample.value = '2';
-loadFen(fenInput.value);
+const firstTwo = PUZZLES.findIndex((p) => p.mateIn === 2);
+loadPuzzle(Math.max(0, firstTwo));
