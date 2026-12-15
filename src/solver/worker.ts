@@ -5,13 +5,13 @@ import { chooseReply } from './opponent';
 export type WorkerRequest =
   | { type: 'solve'; fen: string; maxMoves: number; timeLimitMs: number }
   | { type: 'reply'; fen: string; id: number }
-  | { type: 'grade'; fen: string; movesLeft: number; id: number };
+  | { type: 'grade'; fen: string; maxMoves: number; id: number };
 
 export type WorkerMessage =
   | { type: 'progress'; progress: MateProgress }
   | { type: 'result'; result: MateResult }
   | { type: 'reply'; id: number; move: number | null }
-  | { type: 'grade'; id: number; correct: boolean | null }
+  | { type: 'grade'; id: number; length: number; searched: number; maxMoves: number }
   | { type: 'error'; message: string };
 
 const post = (msg: WorkerMessage) => self.postMessage(msg);
@@ -20,7 +20,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const req = e.data;
   try {
     if (req.type === 'grade') {
-      post({ type: 'grade', id: req.id, correct: new MateSolver().stillMates(req.fen, req.movesLeft) });
+      const r = new MateSolver().mateAfterMove(req.fen, req.maxMoves);
+      post({ type: 'grade', id: req.id, maxMoves: req.maxMoves, ...r });
       return;
     }
     if (req.type === 'reply') {

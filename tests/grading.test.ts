@@ -3,40 +3,46 @@ import { parseMove } from '../src/engine/notation';
 import { Position } from '../src/engine/position';
 import { MateSolver } from '../src/solver/mate';
 
-// position after the player's move, plus how many of their moves remain counting that one
-function check(fen: string, moves: string[], movesLeft: number): boolean | null {
+// length of the forced mate after the player's last move, counting that move; 0 = none
+function mateAfter(fen: string, moves: string[], maxMoves = 5): number {
   const pos = Position.fromFen(fen);
   for (const m of moves) pos.makeMove(parseMove(pos, m)!);
-  return new MateSolver().stillMates(pos.toFen(), movesLeft);
+  return new MateSolver().mateAfterMove(pos.toFen(), maxMoves).length;
 }
 
 const SMOTHERED = '5r1k/6pp/7N/8/2Q5/8/8/6K1 w - - 0 1';
 const PHILIDOR = '5r1k/6pp/8/6N1/2Q5/8/8/6K1 w - - 0 1';
 
 describe('move grading', () => {
-  it('accepts the key move of a mate in 2', () => {
-    expect(check(SMOTHERED, ['Qg8+'], 2)).toBe(true);
+  it('measures the key move of a mate in 2', () => {
+    expect(mateAfter(SMOTHERED, ['Qg8+'])).toBe(2);
+  });
+
+  it('accepts a slower move that still forces mate', () => {
+    // Nf7+ is not the fastest, but it leads to the Philidor mate in 4
+    expect(mateAfter(SMOTHERED, ['Nf7+'])).toBe(4);
   });
 
   it('rejects a move that lets the mate slip', () => {
-    expect(check(SMOTHERED, ['Qc3'], 2)).toBe(false);
-    expect(check(SMOTHERED, ['Nf7+'], 2)).toBe(false);
+    expect(mateAfter(SMOTHERED, ['Qc3'])).toBe(0);
   });
 
-  it('accepts the finishing mate', () => {
-    expect(check(SMOTHERED, ['Qg8+', 'Rxg8', 'Nf7#'], 1)).toBe(true);
+  it('counts down along the main line', () => {
+    expect(mateAfter(PHILIDOR, ['Nf7+'])).toBe(4);
+    expect(mateAfter(PHILIDOR, ['Nf7+', 'Kg8', 'Nh6+'])).toBe(3);
+    expect(mateAfter(SMOTHERED, ['Qg8+', 'Rxg8', 'Nf7#'])).toBe(1);
   });
 
-  it('grades each step of a longer puzzle', () => {
-    expect(check(PHILIDOR, ['Nf7+'], 4)).toBe(true);
-    expect(check(PHILIDOR, ['Nf7+', 'Kg8', 'Nh6+'], 3)).toBe(true);
-    // a random queen move gives the mate away
-    expect(check(PHILIDOR, ['Qc3'], 4)).toBe(false);
+  it('accepts every mating move when there is more than one', () => {
+    const TWO_ROOKS = '6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1';
+    expect(mateAfter(TWO_ROOKS, ['Ra8#'])).toBe(1);
+    expect(mateAfter(TWO_ROOKS, ['Rb8#'])).toBe(1);
   });
 
-  it('accepts a different winning move than the book line', () => {
-    // two rooks: both Ra8# and Rb8# mate, and both should be marked correct
-    expect(check('6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1', ['Rb8#'], 1)).toBe(true);
-    expect(check('6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1', ['Ra8#'], 1)).toBe(true);
+  it('reports how far it searched when there is no mate', () => {
+    const pos = Position.fromFen(SMOTHERED);
+    pos.makeMove(parseMove(pos, 'Qc3')!);
+    const r = new MateSolver().mateAfterMove(pos.toFen(), 3);
+    expect(r).toEqual({ length: 0, searched: 3 });
   });
 });

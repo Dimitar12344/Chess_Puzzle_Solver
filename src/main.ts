@@ -25,6 +25,8 @@ interface Frame {
   last?: Highlight;
   san?: string;
   mark?: Mark;
+  // after a correct player move: how many player moves the forced mate still needs, counting that move
+  mateLeft?: number;
 }
 
 let rootFen = '';
@@ -134,27 +136,37 @@ function playMove(move: number): void {
   }
 }
 
-// moves the player has made so far in this line (1 for their first move)
-function playerMoveNumber(k: number): number {
-  return Math.ceil(k / 2);
-}
-
 function earlierMistake(): boolean {
   return frames.slice(1, frame).some((f) => f.mark?.kind === 'bad');
 }
 
+// how many player moves the mate has left before move k: the puzzle length at the
+// start, then one less than whatever the previous correct move needed
+function budgetBefore(k: number): number {
+  for (let j = k - 2; j >= 1; j -= 2) {
+    const left = frames[j].mateLeft;
+    if (left !== undefined) return left - 1;
+  }
+  return puzzleMateIn ?? 0;
+}
+
+// any move that keeps a forced mate is right, even if it is slower than the fastest
+// one, so search a few moves past the puzzle length before calling it wrong
+const SLACK = 3;
+
 function gradeMove(k: number, done: () => void): void {
   const f = frames[k];
-  const movesLeft = (puzzleMateIn ?? 0) - playerMoveNumber(k) + 1;
+  const budget = budgetBefore(k);
   const to = f.last!.to;
   // a mate on the board is right no matter how long it took
   if (f.pos.isCheckmate()) {
+    f.mateLeft = 1;
     setMark(k, { sq: to, kind: 'good' });
-    done();
-    return;
-  }
-  if (movesLeft <= 0) {
-    setMark(k, { sq: to, kind: 'bad' });
+    const moves = Math.ceil(k / 2);
+    statusEl.textContent =
+      moves > (puzzleMateIn ?? moves)
+        ? `Checkmate in ${moves} moves. The fastest was mate in ${puzzleMateIn}.`
+        : `Solved! Checkmate in ${moves}.`;
     done();
     return;
   }
@@ -165,12 +177,24 @@ function gradeMove(k: number, done: () => void): void {
     const msg = e.data;
     if (msg.type !== 'grade' || msg.id !== gradeRequest || id !== gradeRequest) return;
     setThinking(false);
-    // null means the check timed out; leave the move unmarked and carry on
-    if (msg.correct !== null) setMark(k, { sq: to, kind: msg.correct ? 'good' : 'bad' });
-    if (msg.correct === false) statusEl.textContent = 'Not the best move. Step back with ◀ and try again.';
+    if (msg.length > 0) {
+      f.mateLeft = msg.length;
+      setMark(k, { sq: to, kind: 'good' });
+      statusEl.textContent =
+        msg.length > budget
+          ? `Good move, still a forced mate in ${msg.length}. There was a quicker one.`
+          : `Good move. Mate in ${msg.length === 1 ? '1' : msg.length} from here.`;
+    } else if (msg.searched >= msg.maxMoves) {
+      setMark(k, { sq: to, kind: 'bad' });
+      statusEl.textContent = 'That lets the mate slip away. Step back with ◀ and try again.';
+    } else {
+      // ran out of time before proving either way: leave it unmarked
+      statusEl.textContent = 'Could not check that move in time.';
+    }
     done();
   };
-  gradeWorker.postMessage({ type: 'grade', fen: f.pos.toFen(), movesLeft, id } satisfies WorkerRequest);
+  const maxMoves = Math.max(1, budget) + SLACK;
+  gradeWorker.postMessage({ type: 'grade', fen: f.pos.toFen(), maxMoves, id } satisfies WorkerRequest);
 }
 
 function setMark(k: number, mark: Mark): void {
