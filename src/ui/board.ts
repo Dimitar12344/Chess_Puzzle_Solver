@@ -2,7 +2,18 @@ import { BLACK, EMPTY, WHITE, pieceColor, pieceType, square } from '../engine/co
 import { Position } from '../engine/position';
 import { findMove, targetsFrom } from './interaction';
 
-const GLYPHS = ['', '♟', '♞', '♝', '♜', '♛', '♚'];
+// U+FE0E keeps phones and Windows from drawing these as emoji
+const TEXT = '\uFE0E';
+const SOLID = ['', '♟', '♞', '♝', '♜', '♛', '♚'].map((g) => g && g + TEXT);
+const OUTLINE = ['', '♙', '♘', '♗', '♖', '♕', '♔'].map((g) => g && g + TEXT);
+const LETTERS = ['', 'P', 'N', 'B', 'R', 'Q', 'K'];
+
+// newspaper diagrams draw white as outlines and black as solid shapes
+export function pieceGlyph(set: string | undefined, type: number, white: boolean): string {
+  if (set === 'letters') return LETTERS[type];
+  if (set === 'newspaper' && white) return OUTLINE[type];
+  return SOLID[type];
+}
 
 export interface Highlight {
   from: number;
@@ -18,6 +29,7 @@ interface Drag {
 export class BoardView {
   flipped = false;
   onMove: ((move: number) => void) | null = null;
+  locked = false; // true while the computer is thinking
 
   private pos: Position | null = null;
   private last?: Highlight;
@@ -38,6 +50,10 @@ export class BoardView {
     this.last = last;
     this.selected = -1;
     this.targets = [];
+    this.paint();
+  }
+
+  repaint(): void {
     this.paint();
   }
 
@@ -67,7 +83,7 @@ export class BoardView {
           const span = document.createElement('span');
           span.className = `pc ${pieceColor(pc) === WHITE ? 'w' : 'b'}`;
           if (canMove && pieceColor(pc) === pos.turn) span.classList.add('movable');
-          span.textContent = GLYPHS[pieceType(pc)];
+          span.textContent = pieceGlyph(document.documentElement.dataset.pieces, pieceType(pc), pieceColor(pc) === WHITE);
           cell.append(span);
         }
         if (this.targets.includes(sq)) {
@@ -92,7 +108,7 @@ export class BoardView {
   }
 
   private pointerDown(e: PointerEvent): void {
-    if (!this.pos || !this.onMove || e.button > 0) return;
+    if (!this.pos || !this.onMove || this.locked || e.button > 0) return;
     const sq = this.squareAt(e.clientX, e.clientY);
     if (sq < 0) return;
 

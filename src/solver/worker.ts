@@ -1,24 +1,29 @@
 /// <reference lib="webworker" />
 import { solveMate, type MateResult, type MateProgress } from './mate';
+import { chooseReply } from './opponent';
 
-export interface SolveRequest {
-  fen: string;
-  maxMoves: number;
-  timeLimitMs: number;
-}
+export type WorkerRequest =
+  | { type: 'solve'; fen: string; maxMoves: number; timeLimitMs: number }
+  | { type: 'reply'; fen: string; id: number };
 
 export type WorkerMessage =
   | { type: 'progress'; progress: MateProgress }
   | { type: 'result'; result: MateResult }
+  | { type: 'reply'; id: number; move: number | null }
   | { type: 'error'; message: string };
 
-self.onmessage = (e: MessageEvent<SolveRequest>) => {
-  const { fen, maxMoves, timeLimitMs } = e.data;
-  const post = (msg: WorkerMessage) => self.postMessage(msg);
+const post = (msg: WorkerMessage) => self.postMessage(msg);
+
+self.onmessage = (e: MessageEvent<WorkerRequest>) => {
+  const req = e.data;
   try {
-    const result = solveMate(fen, {
-      maxMoves,
-      timeLimitMs,
+    if (req.type === 'reply') {
+      post({ type: 'reply', id: req.id, move: chooseReply(req.fen) });
+      return;
+    }
+    const result = solveMate(req.fen, {
+      maxMoves: req.maxMoves,
+      timeLimitMs: req.timeLimitMs,
       findAllKeys: true,
       onProgress: (progress) => post({ type: 'progress', progress }),
     });

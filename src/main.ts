@@ -2,8 +2,9 @@ import { BLACK, moveFrom, moveTo } from './engine/constants';
 import { parseMove, toSan } from './engine/notation';
 import { FenError, Position } from './engine/position';
 import type { MateResult } from './solver/mate';
-import type { SolveRequest, WorkerMessage } from './solver/worker';
+import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight } from './ui/board';
+import { setupCustomize } from './ui/customize';
 import { PUZZLES } from './ui/puzzles';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,6 +30,10 @@ let rootFen = '';
 let frames: Frame[] = [];
 let frame = 0;
 let worker: Worker | null = null;
+// separate worker for computer replies so a running Solve isn't interrupted
+let npcWorker: Worker | null = null;
+let npcRequest = 0;
+const npcToggle = $<HTMLInputElement>('npc');
 
 for (const [i, p] of PUZZLES.entries()) sample.add(new Option(`${p.name} · mate in ${p.mateIn}`, String(i)));
 sample.add(new Option('Custom', 'custom'));
@@ -37,6 +42,7 @@ function loadFen(fen: string): boolean {
   try {
     const pos = Position.fromFen(fen);
     rootFen = pos.toFen();
+    cancelReply();
     frames = [{ pos }];
     frame = 0;
     fenError.textContent = '';
@@ -68,12 +74,13 @@ function showBanner(pos: Position): void {
 }
 
 function goTo(k: number): void {
+  cancelReply();
   frame = Math.max(0, Math.min(frames.length - 1, k));
   draw();
 }
 
 // a move played on the board replaces anything after the current move
-function playMove(move: number): void {
+function addMove(move: number): void {
   const pos = frames[frame].pos.clone();
   const san = toSan(pos, move);
   pos.makeMove(move);
@@ -82,6 +89,53 @@ function playMove(move: number): void {
   frame = frames.length - 1;
   renderLine();
   draw();
+}
+
+// you play the side to move in the puzzle; the computer plays the other side
+function playMove(move: number): void {
+  cancelReply();
+  addMove(move);
+  const pos = frames[frame].pos;
+  if (npcToggle.checked && pos.turn !== frames[0].pos.turn && pos.hasLegalMove()) requestReply();
+}
+
+function requestReply(): void {
+  npcWorker ??= makeWorker();
+  const id = ++npcRequest;
+  const fen = frames[frame].pos.toFen();
+  const started = performance.now();
+  setThinking(true);
+  npcWorker.onmessage = (e: MessageEvent<WorkerMessage>) => {
+    const msg = e.data;
+    if (msg.type === 'error') {
+      setThinking(false);
+      statusEl.textContent = `Computer error: ${msg.message}`;
+      return;
+    }
+    if (msg.type !== 'reply' || msg.id !== npcRequest) return;
+    // short pause so the reply doesn't appear at the same instant as your move
+    const wait = Math.max(0, 450 - (performance.now() - started));
+    setTimeout(() => {
+      if (id !== npcRequest) return;
+      setThinking(false);
+      if (msg.move !== null) addMove(msg.move);
+    }, wait);
+  };
+  npcWorker.postMessage({ type: 'reply', fen, id } satisfies WorkerRequest);
+}
+
+function cancelReply(): void {
+  npcRequest++;
+  setThinking(false);
+}
+
+function setThinking(on: boolean): void {
+  boardView.locked = on;
+  $('thinking').hidden = !on;
+}
+
+function makeWorker(): Worker {
+  return new Worker(new URL('./solver/worker.ts', import.meta.url), { type: 'module' });
 }
 
 function buildFrames(line: string[]): void {
@@ -184,7 +238,8 @@ function solve(): void {
   if (frame > 0) fenInput.value = frames[frame].pos.toFen();
   if (!loadFen(fenInput.value)) return;
   worker?.terminate();
-  worker = new Worker(new URL('./solver/worker.ts', import.meta.url), { type: 'module' });
+  cancelReply();
+  worker = makeWorker();
   setRunning(true);
   statusEl.textContent = 'Searching…';
   worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
@@ -195,12 +250,13 @@ function solve(): void {
     } else if (msg.type === 'result') {
       setRunning(false);
       showResult(msg.result);
-    } else {
+    } else if (msg.type === 'error') {
       setRunning(false);
       statusEl.textContent = `Error: ${msg.message}`;
     }
   };
-  const req: SolveRequest = {
+  const req: WorkerRequest = {
+    type: 'solve',
     fen: rootFen,
     maxMoves: Number($<HTMLSelectElement>('depth').value),
     timeLimitMs: Number($<HTMLSelectElement>('time').value),
@@ -221,6 +277,7 @@ fenInput.oninput = () => {
   loadFen(fenInput.value);
 };
 boardView.onMove = playMove;
+setupCustomize(() => boardView.repaint());
 solveBtn.onclick = solve;
 stopBtn.onclick = () => {
   worker?.terminate();

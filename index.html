@@ -18,7 +18,11 @@
           <div id="board" class="board" role="img"></div>
           <div id="banner" class="banner" hidden></div>
         </div>
-        <p class="hint">Drag a piece, or click it and then click a square.</p>
+        <div class="play-row">
+          <p class="hint">Drag a piece, or click it and then click a square.</p>
+          <label class="toggle"><input type="checkbox" id="npc" checked /> Computer plays the other side</label>
+        </div>
+        <p id="thinking" class="thinking" hidden>Computer is thinking…</p>
         <div class="board-controls">
           <button id="first" title="Start position" aria-label="Start position">⏮</button>
           <button id="prev" title="Previous move" aria-label="Previous move">◀</button>
@@ -26,6 +30,16 @@
           <button id="last" title="End of line" aria-label="End of line">⏭</button>
           <button id="flip" title="Flip board">Flip</button>
         </div>
+
+        <details class="customize" id="customize">
+          <summary>Board and pieces</summary>
+          <div class="body">
+            <label>Board</label>
+            <div class="swatches" id="themes"></div>
+            <label>Pieces</label>
+            <div class="style-btns" id="piece-sets"></div>
+          </div>
+        </details>
       </section>
 
       <section class="panel">
