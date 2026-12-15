@@ -1,5 +1,5 @@
-import { moveFrom, moveTo } from './engine/constants';
-import { parseMove } from './engine/notation';
+import { BLACK, moveFrom, moveTo } from './engine/constants';
+import { parseMove, toSan } from './engine/notation';
 import { FenError, Position } from './engine/position';
 import type { MateResult } from './solver/mate';
 import type { SolveRequest, WorkerMessage } from './solver/worker';
@@ -16,10 +16,17 @@ const solveBtn = $<HTMLButtonElement>('solve');
 const stopBtn = $<HTMLButtonElement>('stop');
 const statusEl = $('status');
 const resultEl = $('result');
+const banner = $('banner');
+
+interface Frame {
+  pos: Position;
+  last?: Highlight;
+  san?: string;
+}
 
 let rootFen = '';
 // frames[0] is the puzzle, frames[k] is after k plies
-let frames: { pos: Position; last?: Highlight }[] = [];
+let frames: Frame[] = [];
 let frame = 0;
 let worker: Worker | null = null;
 
@@ -34,6 +41,7 @@ function loadFen(fen: string): boolean {
     frame = 0;
     fenError.textContent = '';
     resultEl.hidden = true;
+    renderLine();
     draw();
     return true;
   } catch (e) {
@@ -45,9 +53,18 @@ function loadFen(fen: string): boolean {
 function draw(): void {
   const f = frames[frame];
   boardView.render(f.pos, f.last);
+  showBanner(f.pos);
   document.querySelectorAll('#line .mv').forEach((el, i) => {
     el.classList.toggle('active', i + 1 === frame);
   });
+}
+
+function showBanner(pos: Position): void {
+  let text = '';
+  if (pos.isCheckmate()) text = `Checkmate! ${pos.turn === BLACK ? 'White' : 'Black'} wins`;
+  else if (pos.isStalemate()) text = 'Stalemate';
+  banner.textContent = text;
+  banner.hidden = !text;
 }
 
 function goTo(k: number): void {
@@ -55,22 +72,58 @@ function goTo(k: number): void {
   draw();
 }
 
+// a move played on the board replaces anything after the current move
+function playMove(move: number): void {
+  const pos = frames[frame].pos.clone();
+  const san = toSan(pos, move);
+  pos.makeMove(move);
+  frames = frames.slice(0, frame + 1);
+  frames.push({ pos, last: { from: moveFrom(move), to: moveTo(move) }, san });
+  frame = frames.length - 1;
+  renderLine();
+  draw();
+}
+
 function buildFrames(line: string[]): void {
   const pos = Position.fromFen(rootFen);
   frames = [{ pos: pos.clone() }];
-  for (const san of line) {
-    const m = parseMove(pos, san);
+  for (const text of line) {
+    const m = parseMove(pos, text);
     if (m === null) break;
+    const san = toSan(pos, m);
     pos.makeMove(m);
-    frames.push({ pos: pos.clone(), last: { from: moveFrom(m), to: moveTo(m) } });
+    frames.push({ pos: pos.clone(), last: { from: moveFrom(m), to: moveTo(m) }, san });
   }
   frame = 0;
+}
+
+function renderLine(): void {
+  const lineEl = $('line');
+  lineEl.replaceChildren();
+  const startPos = frames[0].pos;
+  const blackFirst = startPos.turn === BLACK;
+  let moveNo = startPos.fullmove;
+  frames.slice(1).forEach((f, i) => {
+    const whiteMove = (i % 2 === 0) !== blackFirst;
+    if (whiteMove || i === 0) {
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = whiteMove ? `${moveNo}.` : `${moveNo}…`;
+      lineEl.append(num);
+    }
+    const b = document.createElement('button');
+    b.className = 'mv';
+    b.textContent = f.san ?? '';
+    b.onclick = () => goTo(i + 1);
+    lineEl.append(b);
+    if (!whiteMove) moveNo++;
+  });
+  $('moves').hidden = frames.length < 2;
 }
 
 function showResult(r: MateResult): void {
   const headline = $('headline');
   const cook = $('cook');
-  const lineEl = $('line');
   const tbody = $('variations').querySelector('tbody')!;
   const stats = $('stats');
 
@@ -86,7 +139,6 @@ function showResult(r: MateResult): void {
     stats.append(Object.assign(document.createElement('dd'), { textContent: v }));
   }
 
-  lineEl.replaceChildren();
   tbody.replaceChildren();
   cook.hidden = true;
 
@@ -102,7 +154,7 @@ function showResult(r: MateResult): void {
   }
 
   resultEl.hidden = false;
-  statusEl.textContent = `Solved in ${secs} s.`;
+  statusEl.textContent = `Solved in ${secs} s. Step through the moves or play your own on the board.`;
   headline.textContent = `Mate in ${r.mateIn}: ${r.keys[0]}`;
   if (r.keys.length > 1) {
     cook.hidden = false;
@@ -110,24 +162,7 @@ function showResult(r: MateResult): void {
   }
 
   buildFrames(r.line);
-  const startPos = frames[0].pos;
-  const blackFirst = startPos.turn === 1;
-  let moveNo = startPos.fullmove;
-  r.line.forEach((san, i) => {
-    const whiteMove = (i % 2 === 0) !== blackFirst;
-    if (whiteMove || i === 0) {
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = whiteMove ? `${moveNo}.` : `${moveNo}…`;
-      lineEl.append(num);
-    }
-    const b = document.createElement('button');
-    b.className = 'mv';
-    b.textContent = san;
-    b.onclick = () => goTo(i + 1);
-    lineEl.append(b);
-    if (!whiteMove) moveNo++;
-  });
+  renderLine();
 
   for (const v of r.variations) {
     const tr = document.createElement('tr');
@@ -145,6 +180,8 @@ function setRunning(running: boolean): void {
 }
 
 function solve(): void {
+  // solve whatever is on the board right now, including moves played by hand
+  if (frame > 0) fenInput.value = frames[frame].pos.toFen();
   if (!loadFen(fenInput.value)) return;
   worker?.terminate();
   worker = new Worker(new URL('./solver/worker.ts', import.meta.url), { type: 'module' });
@@ -181,12 +218,17 @@ fenInput.oninput = () => {
   sample.value = 'custom';
   loadFen(fenInput.value);
 };
+boardView.onMove = playMove;
 solveBtn.onclick = solve;
 stopBtn.onclick = () => {
   worker?.terminate();
   worker = null;
   setRunning(false);
   statusEl.textContent = 'Stopped.';
+};
+$('reset').onclick = () => {
+  loadFen(rootFen);
+  statusEl.textContent = 'Ready.';
 };
 $('first').onclick = () => goTo(0);
 $('prev').onclick = () => goTo(frame - 1);

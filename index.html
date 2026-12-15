@@ -14,7 +14,11 @@
 
     <main>
       <section class="board-col">
-        <div id="board" class="board" role="img"></div>
+        <div class="board-wrap">
+          <div id="board" class="board" role="img"></div>
+          <div id="banner" class="banner" hidden></div>
+        </div>
+        <p class="hint">Drag a piece, or click it and then click a square.</p>
         <div class="board-controls">
           <button id="first" title="Start position" aria-label="Start position">⏮</button>
           <button id="prev" title="Previous move" aria-label="Previous move">◀</button>
@@ -61,11 +65,15 @@
 
         <div id="status" class="status" aria-live="polite">Pick a puzzle or paste a FEN.</div>
 
+        <div id="moves" hidden>
+          <h3>Moves</h3>
+          <div id="line" class="line"></div>
+          <button id="reset" class="small">Reset to puzzle</button>
+        </div>
+
         <div id="result" hidden>
           <h2 id="headline"></h2>
           <div id="cook" class="warn" hidden></div>
-          <h3>Main line</h3>
-          <div id="line" class="line"></div>
           <h3>Every defence to the key move</h3>
           <table id="variations">
             <thead><tr><th>Defence</th><th>Reply</th><th>Mate in</th></tr></thead>
