@@ -11,7 +11,8 @@
     "typecheck": "tsc",
     "solve": "tsx scripts/solve.ts",
     "perft": "tsx scripts/perft.ts",
-    "puzzles": "tsx scripts/generate-puzzles.ts"
+    "puzzles": "tsx scripts/generate-puzzles.ts",
+    "tactics": "tsx scripts/generate-tactics.ts"
   },
   "license": "MIT",
   "type": "module",

@@ -18,7 +18,8 @@ npm test                 # vitest
 npm run build            # typecheck + bundle
 npm run solve -- "<fen>" [maxMoves]
 npm run perft -- "<fen>" [depth]
-npm run puzzles          # regenerate the sample puzzles
+npm run puzzles          # regenerate the mate puzzles
+npm run tactics          # regenerate the win-material puzzles
 ```
 
 Example:
@@ -46,10 +47,17 @@ The search runs in a Web Worker so the page stays responsive, and it can be stop
 
 ## Puzzles
 
-The site comes with 62 puzzles from mate in 1 to mate in 4. Eight are well-known positions. The rest come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups and keeps only the ones the solver proves have exactly one winning first move. The test suite checks every puzzle again.
+The site comes with 107 puzzles.
+
+- **62 mate puzzles**, mate in 1 to mate in 4. Eight are well-known positions. The rest come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups and keeps only the ones the solver proves have exactly one winning first move.
+- **45 win-material puzzles** from `scripts/generate-tactics.ts`. In each one, a single move wins at least two points of material and every other move is at least two points worse. Plain hanging pieces are filtered out, so the win has to come from a check, a fork or a combination.
+
+The test suite checks every puzzle again.
+
+**Tactic search** (`src/solver/tactics.ts`). For positions without a forced mate, Solve falls back to an alpha-beta search with iterative deepening, a capture-only quiescence search so it never stops halfway through an exchange, and a check extension. It reports the best move, the line, and how much material it wins.
 
 **Computer opponent** (`src/solver/opponent.ts`). When you play moves on the board, the computer answers for the other side. It takes its own quick mate if it has one, otherwise avoids being mated for as long as it can, and otherwise plays the best move by material.
 
 ## Limitations
 
-It only finds forced mates. It does not find the best move in an ordinary position. Long mates (6+) in open positions can take too long. Proof-number search would be the natural next step. Repetitions and the 50-move rule are ignored during the search, which is normal for composed problems.
+The tactic search only counts material, so it is good at forks and combinations but weak at positional chess. Long mates (6+) in open positions can take too long. Proof-number search would be the natural next step. Repetitions and the 50-move rule are ignored during the search, which is normal for composed problems.

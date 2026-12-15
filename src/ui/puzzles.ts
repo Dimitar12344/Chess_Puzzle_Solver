@@ -1,9 +1,12 @@
 import { GENERATED } from './generated-puzzles';
+import { TACTICS } from './generated-tactics';
 
+// mate puzzles have mateIn; win-material puzzles have kind 'material' instead
 export interface Puzzle {
   name: string;
   fen: string;
-  mateIn: number;
+  mateIn?: number;
+  kind?: 'material';
 }
 
 const CLASSICS: Puzzle[] = [
@@ -18,4 +21,7 @@ const CLASSICS: Puzzle[] = [
 ];
 
 // hand-picked classics first, then generated ones, shortest mates first
-export const PUZZLES: Puzzle[] = [...CLASSICS, ...GENERATED].sort((a, b) => a.mateIn - b.mateIn);
+export const PUZZLES: Puzzle[] = [
+  ...[...CLASSICS, ...GENERATED].sort((a, b) => (a.mateIn ?? 0) - (b.mateIn ?? 0)),
+  ...TACTICS,
+];

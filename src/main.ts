@@ -1,7 +1,9 @@
 import { BLACK, moveFrom, moveTo } from './engine/constants';
+import { toUci } from './engine/notation';
 import { parseMove, toSan } from './engine/notation';
 import { FenError, Position } from './engine/position';
 import type { MateResult } from './solver/mate';
+import { formatScore, materialBalance, type BestResult } from './solver/tactics';
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
@@ -25,6 +27,7 @@ interface Frame {
   last?: Highlight;
   san?: string;
   mark?: Mark;
+  move?: number;
   // after a correct player move: how many player moves the forced mate still needs, counting that move
   mateLeft?: number;
 }
@@ -39,25 +42,31 @@ let npcWorker: Worker | null = null;
 let npcRequest = 0;
 // mate length of the loaded puzzle, used to judge moves; null for custom positions
 let puzzleMateIn: number | null = null;
+// true when the loaded puzzle is a win-material puzzle
+let materialPuzzle = false;
+// a material puzzle is solved once you are this far up on material after the computer replies
+const WIN_MARGIN = 200;
 let gradeWorker: Worker | null = null;
 let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
-// one group per mate length, numbered within the group
-const groups = new Map<number, HTMLOptGroupElement>();
-const counts = new Map<number, number>();
+// one group per mate length, plus one for win-material puzzles, numbered within the group
+const groupName = (p: (typeof PUZZLES)[number]) => (p.kind === 'material' ? 'Win material' : `Mate in ${p.mateIn}`);
+const groups = new Map<string, HTMLOptGroupElement>();
+const counts = new Map<string, number>();
 for (const [i, p] of PUZZLES.entries()) {
-  let g = groups.get(p.mateIn);
+  const key = groupName(p);
+  let g = groups.get(key);
   if (!g) {
     g = document.createElement('optgroup');
-    groups.set(p.mateIn, g);
+    groups.set(key, g);
     sample.append(g);
   }
-  const n = (counts.get(p.mateIn) ?? 0) + 1;
-  counts.set(p.mateIn, n);
+  const n = (counts.get(key) ?? 0) + 1;
+  counts.set(key, n);
   g.append(new Option(`#${n} ${p.name}`, String(i)));
 }
-for (const [n, g] of groups) g.label = `Mate in ${n} (${counts.get(n)})`;
+for (const [key, g] of groups) g.label = `${key} (${counts.get(key)})`;
 sample.add(new Option('Custom', 'custom'));
 $('puzzle-count').textContent = `${PUZZLES.length} puzzles`;
 
@@ -66,6 +75,7 @@ function loadFen(fen: string): boolean {
     const pos = Position.fromFen(fen);
     rootFen = pos.toFen();
     cancelReply();
+    pendingSolvedCheck = false;
     frames = [{ pos }];
     frame = 0;
     fenError.textContent = '';
@@ -92,6 +102,10 @@ function showBanner(pos: Position): void {
   let text = '';
   if (pos.isCheckmate()) text = `Checkmate! ${pos.turn === BLACK ? 'White' : 'Black'} wins`;
   else if (pos.isStalemate()) text = 'Stalemate';
+  else if (materialWon()) {
+    const gain = materialBalance(pos, frames[0].pos.turn) - materialBalance(frames[0].pos, frames[0].pos.turn);
+    text = `Puzzle solved! +${Math.round(gain / 100)} material`;
+  }
   bannerText.textContent = text;
   banner.hidden = !text;
 }
@@ -108,7 +122,7 @@ function addMove(move: number): void {
   const san = toSan(pos, move);
   pos.makeMove(move);
   frames = frames.slice(0, frame + 1);
-  frames.push({ pos, last: { from: moveFrom(move), to: moveTo(move) }, san });
+  frames.push({ pos, last: { from: moveFrom(move), to: moveTo(move) }, san, move });
   frame = frames.length - 1;
   renderLine();
   draw();
@@ -123,6 +137,12 @@ function playMove(move: number): void {
   const pos = frames[frame].pos;
   if (!byPlayer) return;
   // until the move is judged, keep the board locked so the computer doesn't reply to a wrong move
+  if (materialPuzzle && !earlierMistake() && !materialWon()) {
+    gradeTactic(frame, () => {
+      if (frames[frame]?.mark?.kind === 'good') maybeReply();
+    });
+    return;
+  }
   if (puzzleMateIn !== null && !earlierMistake()) {
     gradeMove(frame, () => {
       if (frames[frame]?.mark?.kind === 'good') maybeReply();
@@ -197,6 +217,60 @@ function gradeMove(k: number, done: () => void): void {
   gradeWorker.postMessage({ type: 'grade', fen: f.pos.toFen(), maxMoves, id } satisfies WorkerRequest);
 }
 
+// win-material puzzles: a move is right if it is about as good as the best move
+const TACTIC_TOLERANCE = 80;
+
+function gradeTactic(k: number, done: () => void): void {
+  const before = frames[k - 1].pos;
+  const f = frames[k];
+  const to = f.last!.to;
+  // a mate is always fine
+  if (f.pos.isCheckmate()) {
+    setMark(k, { sq: to, kind: 'good' });
+    done();
+    return;
+  }
+  gradeWorker ??= makeWorker();
+  const id = ++gradeRequest;
+  setThinking(true, 'Checking your move…');
+  gradeWorker.onmessage = (e: MessageEvent<WorkerMessage>) => {
+    const msg = e.data;
+    if (msg.type !== 'grade-tactic' || msg.id !== gradeRequest || id !== gradeRequest) return;
+    setThinking(false);
+    if (msg.played === null || msg.best === null) {
+      statusEl.textContent = 'Could not check that move in time.';
+    } else if (msg.played >= msg.best - TACTIC_TOLERANCE) {
+      setMark(k, { sq: to, kind: 'good' });
+      statusEl.textContent = 'Good move. Keep going until the material is won.';
+      pendingSolvedCheck = true;
+    } else {
+      setMark(k, { sq: to, kind: 'bad' });
+      statusEl.textContent = 'That misses the win. Step back with ◀ and try again.';
+    }
+    done();
+  };
+  gradeWorker.postMessage({ type: 'grade-tactic', fen: before.toFen(), uci: toUci(f.move!), id } satisfies WorkerRequest);
+}
+
+// solved when it is your turn again, you have played only correct moves, and you
+// are up by WIN_MARGIN compared with the start
+// after the computer replies to a good move, see whether the puzzle is now solved
+let pendingSolvedCheck = false;
+function checkMaterialSolved(): void {
+  if (!pendingSolvedCheck || !materialWon()) return;
+  pendingSolvedCheck = false;
+  statusEl.textContent = 'Solved! You won the material.';
+}
+
+function materialWon(): boolean {
+  if (!materialPuzzle) return false;
+  const start = frames[0].pos;
+  const f = frames[frame];
+  if (frame < 2 || f.pos.turn !== start.turn) return false;
+  if (frames.slice(1).some((x) => x.mark?.kind === 'bad')) return false;
+  return materialBalance(f.pos, start.turn) - materialBalance(start, start.turn) >= WIN_MARGIN;
+}
+
 function setMark(k: number, mark: Mark): void {
   if (!frames[k]) return;
   frames[k].mark = mark;
@@ -223,6 +297,7 @@ function requestReply(): void {
       if (id !== npcRequest) return;
       setThinking(false);
       if (msg.move !== null) addMove(msg.move);
+      checkMaterialSolved();
     }, wait);
   };
   npcWorker.postMessage({ type: 'reply', fen, id } satisfies WorkerRequest);
@@ -315,6 +390,7 @@ function showResult(r: MateResult): void {
   }
 
   resultEl.hidden = false;
+  $('defences').hidden = false;
   statusEl.textContent = `Solved in ${secs} s. Step through the moves or play your own on the board.`;
   headline.textContent = `Mate in ${r.mateIn}: ${r.keys[0]}`;
   if (r.keys.length > 1) {
@@ -332,6 +408,32 @@ function showResult(r: MateResult): void {
     }
     tbody.append(tr);
   }
+  draw();
+}
+
+function showBest(r: BestResult): void {
+  if (r.status === 'game-over') {
+    statusEl.textContent = 'The game is already over in this position.';
+    return;
+  }
+  resultEl.hidden = false;
+  $('headline').textContent = `Best move: ${r.best} (${r.verdict})`;
+  $('cook').hidden = true;
+  $('defences').hidden = true;
+  const stats = $('stats');
+  stats.innerHTML = '';
+  for (const [k, v] of [
+    ['Eval', formatScore(r.score)],
+    ['Depth', String(r.depth)],
+    ['Nodes', r.nodes.toLocaleString()],
+    ['Time', `${(r.elapsedMs / 1000).toFixed(2)} s`],
+  ]) {
+    stats.append(Object.assign(document.createElement('dt'), { textContent: k }));
+    stats.append(Object.assign(document.createElement('dd'), { textContent: v }));
+  }
+  statusEl.textContent = 'Step through the line or play your own moves on the board.';
+  buildFrames(r.line);
+  renderLine();
   draw();
 }
 
@@ -355,8 +457,17 @@ function solve(): void {
       const p = msg.progress;
       statusEl.textContent = `Trying mate in ${p.depth}… ${p.nodes.toLocaleString()} nodes`;
     } else if (msg.type === 'result') {
+      if (msg.result.status === 'mate' || msg.result.status === 'game-over') {
+        setRunning(false);
+        showResult(msg.result);
+      } else {
+        // no forced mate: look for the best move instead
+        statusEl.textContent = 'No forced mate. Looking for the best move…';
+        worker!.postMessage({ type: 'best', fen: rootFen, timeLimitMs: 4000 } satisfies WorkerRequest);
+      }
+    } else if (msg.type === 'best') {
       setRunning(false);
-      showResult(msg.result);
+      showBest(msg.result);
     } else if (msg.type === 'error') {
       setRunning(false);
       statusEl.textContent = `Error: ${msg.message}`;
@@ -365,7 +476,8 @@ function solve(): void {
   const req: WorkerRequest = {
     type: 'solve',
     fen: rootFen,
-    maxMoves: Number($<HTMLSelectElement>('depth').value),
+    // material puzzles have no mate, so a short mate check is enough before the best-move search
+    maxMoves: materialPuzzle ? 2 : Number($<HTMLSelectElement>('depth').value),
     timeLimitMs: Number($<HTMLSelectElement>('time').value),
   };
   worker.postMessage(req);
@@ -375,11 +487,14 @@ function loadPuzzle(i: number): void {
   const p = PUZZLES[i];
   sample.value = String(i);
   fenInput.value = p.fen;
-  $<HTMLSelectElement>('depth').value = String(Math.max(3, p.mateIn));
+  $<HTMLSelectElement>('depth').value = String(Math.max(3, p.mateIn ?? 3));
   loadFen(fenInput.value);
-  puzzleMateIn = p.mateIn;
+  puzzleMateIn = p.mateIn ?? null;
+  materialPuzzle = p.kind === 'material';
   const side = Position.fromFen(p.fen).turn === BLACK ? 'Black' : 'White';
-  statusEl.textContent = `${side} to move and mate in ${p.mateIn}.`;
+  statusEl.textContent = materialPuzzle
+    ? `${side} to move and win material.`
+    : `${side} to move and mate in ${p.mateIn}.`;
 }
 
 sample.onchange = () => {
@@ -401,6 +516,7 @@ $('banner-random').onclick = randomPuzzle;
 fenInput.oninput = () => {
   sample.value = 'custom';
   puzzleMateIn = null;
+  materialPuzzle = false;
   loadFen(fenInput.value);
 };
 boardView.onMove = playMove;
