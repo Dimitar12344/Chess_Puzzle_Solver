@@ -1,6 +1,6 @@
 # Chess Puzzle Solver
 
-A chess puzzle site with its own engine, written from scratch in TypeScript. You play through mate and win-material puzzles against a computer opponent, and it checks every move you make. You can also paste in any position and have it solved.
+A chess puzzle site with its own engine, written from scratch in TypeScript. You play through mate and win-material puzzles against a computer opponent, and it checks every move you make. The solver can also show the full answer to any puzzle.
 
 **Live site: https://dimitar12344.github.io/Chess_Puzzle_Solver/**
 
@@ -10,11 +10,12 @@ There are no runtime dependencies. The move generator, the search algorithms and
 
 - **107 puzzles**: 62 mate puzzles (mate in 1 to 4) and 45 win-material puzzles, with Next and Random buttons.
 - **Play on the board**: drag a piece, or click it and then a square. Only legal moves are allowed, and the squares a piece can reach are highlighted.
-- **Move checking**: each move turns its square green with a ✓ if it still wins, or red with a ✕ if it doesn't. Any forced mate counts, not just the fastest one.
+- **Move checking**: each move turns its square green with a ✓ if it still wins, or red with a ✕ if it doesn't. Mate puzzles require checkmate within the listed number of moves. You can choose any promotion piece.
 - **Computer opponent**: the other side replies to your moves, choosing the defence that lasts longest.
-- **Solver**: Solve gives the key move, the full line and every defence with its refutation. It also warns when a puzzle has more than one solution. For positions with no forced mate, it gives the best move and how much material it wins.
+- **Solver**: Solve works on the puzzle or on any position you reach by playing moves. It gives the key move, the full line and every defence with its refutation. It also warns when a puzzle has more than one solution. For positions with no forced mate, it gives the best move and how much material it wins.
 - **Board themes**: 6 board colors and 4 piece sets (Classic, Newspaper, Ivory, Letters), saved in the browser.
-- **Background search**: searches run in a Web Worker, so the page stays responsive. They show progress and can be stopped or limited by time.
+- **Timer**: the clock starts when you load or reset a puzzle and stops when you solve it or reveal the solution.
+- **Background search**: searches run in a Web Worker, so the page stays responsive. They show progress and can be stopped at any time.
 
 ## Running it
 
@@ -26,7 +27,7 @@ npm run dev
 Other scripts:
 
 ```
-npm test                 # 159 tests (vitest)
+npm test                 # run the test suite
 npm run build            # typecheck + bundle
 npm run solve -- "<fen>" [maxMoves]
 npm run perft -- "<fen>" [depth]
@@ -59,16 +60,16 @@ Search optimizations:
 
 **Tactic search** (`src/solver/tactics.ts`). For positions without a forced mate, Solve falls back to an alpha-beta search with iterative deepening, a capture-only quiescence search so it never stops halfway through an exchange, and a check extension. It reports the best move, the line, and how much material it wins.
 
-**Move checking** (`src/main.ts`). In a mate puzzle, a move is correct if the solver can still prove a forced mate after it, searching a few moves past the puzzle's length. Each correct move records how long its mate is, so the next move is judged against that line. In a win-material puzzle, a move is correct if it scores within 0.8 pawns of the best move.
+**Move checking** (`src/main.ts`). The mate checker counts down the moves left to meet the target. Material puzzles use the same search depth for Solve and move checking. The computer follows the displayed defence as long as the player follows the line. Other moves are checked within a tolerance of 0.8 pawns. The puzzle ends when the player has gained at least two points of material after a reply, or delivers checkmate.
 
 **Computer opponent** (`src/solver/opponent.ts`). It takes its own quick mate if it has one, otherwise avoids being mated for as long as it can, and otherwise plays the best move by material.
 
 ## Puzzles
 
 - **62 mate puzzles.** Eight are well-known positions, including the finish of Morphy's Opera Game and Philidor's smothered mate. The other 54 come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups. It keeps only the ones the solver proves have exactly one winning first move.
-- **45 win-material puzzles** from `scripts/generate-tactics.ts`. In each one, a single move wins at least two points of material and every other move is at least two points worse. Plain hanging pieces are filtered out, so the win has to come from a check, a fork or a combination.
+- **45 win-material puzzles** based on `scripts/generate-tactics.ts` with hand adjustments. At the puzzle search depth the best move scores at least two points above the next move.
 
-The test suite checks every puzzle again.
+The test suite replays all 107 solutions and checks the final positions.
 
 ## Project layout
 

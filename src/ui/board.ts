@@ -1,4 +1,4 @@
-import { BLACK, EMPTY, WHITE, pieceColor, pieceType, square } from '../engine/constants';
+import { BLACK, EMPTY, WHITE, movePromotion, pieceColor, pieceType, square } from '../engine/constants';
 import { Position } from '../engine/position';
 import { findMove, targetsFrom } from './interaction';
 
@@ -190,6 +190,16 @@ export class BoardView {
     if (!this.pos || !this.onMove) return;
     const move = findMove(this.pos, from, to);
     this.select(-1, []);
-    if (move !== null) this.onMove(move);
+    if (move === null) return;
+    if (!movePromotion(move)) return this.onMove(move);
+    const pos = this.pos;
+    const dialog = document.getElementById('promotion') as HTMLDialogElement;
+    dialog.returnValue = '';
+    dialog.onclose = () => {
+      if (!dialog.returnValue || this.pos !== pos || this.locked) return;
+      const choice = findMove(pos, from, to, Number(dialog.returnValue));
+      if (choice !== null) this.onMove?.(choice);
+    };
+    dialog.showModal();
   }
 }

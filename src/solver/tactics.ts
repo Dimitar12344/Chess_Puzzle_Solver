@@ -1,5 +1,5 @@
 import { BISHOP, Color, KNIGHT, PAWN, isCapture, movePromotion, moveFrom, moveTo, onBoard, pieceColor, pieceType } from '../engine/constants';
-import { toSan, toUci } from '../engine/notation';
+import { parseMove, toSan, toUci } from '../engine/notation';
 import { Position } from '../engine/position';
 
 // Best-move search for positions without a forced mate: alpha-beta with
@@ -153,6 +153,8 @@ export class TacticSearch {
     this.reset(fen, timeLimitMs);
     const moves = only ?? this.pos.legalMoves();
     const scores: RootScore[] = [];
+    // Apply the same root check extension as search().
+    if (this.pos.inCheck()) depth++;
     try {
       for (const m of this.order(moves, -1)) {
         this.pos.makeMove(m);
@@ -207,16 +209,26 @@ export class TacticSearch {
     this.tick();
     this.pvLine[ply] = [];
     const p = this.pos;
-    const stand = evaluate(p);
-    if (stand >= beta) return beta;
-    if (stand > alpha) alpha = stand;
-    if (ply >= MAX_PLY) return alpha;
-    for (const m of this.order(p.pseudoMoves(true), -1)) {
+    // A checking capture can force a quiet evasion, or end the game.
+    // Standing pat is only legal as an evaluation shortcut outside check.
+    const inCheck = p.inCheck();
+    if (!p.hasLegalMove()) return inCheck ? -MATE + ply : 0;
+    if (p.isInsufficientMaterial()) return 0;
+    if (ply >= MAX_PLY) return evaluate(p);
+    if (!inCheck) {
+      const stand = evaluate(p);
+      if (stand >= beta) return beta;
+      if (stand > alpha) alpha = stand;
+    }
+    for (const m of this.order(p.pseudoMoves(!inCheck), -1)) {
       if (!p.makeMove(m)) continue;
       const score = -this.quiesce(-beta, -alpha, ply + 1);
       p.unmakeMove();
       if (score >= beta) return beta;
-      if (score > alpha) alpha = score;
+      if (score > alpha) {
+        alpha = score;
+        this.pvLine[ply] = [m, ...this.pvLine[ply + 1]];
+      }
     }
     return alpha;
   }
@@ -236,4 +248,43 @@ export class TacticSearch {
       .sort((a, c) => c.k - a.k)
       .map((x) => x.m);
   }
+}
+
+export const WIN_MARGIN = 200;
+const TACTIC_TOLERANCE = 80;
+
+// Keep the solution, move checker and computer on the same search horizon.
+// Stop the displayed line at the first confirmed gain after a reply.
+export function solveTactic(fen: string): BestResult {
+  const search = new TacticSearch();
+  const opts = { maxDepth: TACTIC_DEPTH, timeLimitMs: Infinity };
+  const result = search.search(fen, opts);
+  if (result.status !== 'ok') return result;
+  const pos = Position.fromFen(fen);
+  const player = pos.turn;
+  const start = materialBalance(pos, player);
+  for (let i = 0; i < result.line.length; i++) {
+    pos.makeMove(parseMove(pos, result.line[i])!);
+    if (!pos.hasLegalMove()) break;
+    // The search omits trailing quiet moves, including the final defence.
+    if (pos.turn !== player && i === result.line.length - 1) {
+      result.line.push(search.search(pos.toFen(), opts).best);
+    }
+    const gain = materialBalance(pos, player) - start;
+    if (pos.turn === player && gain >= WIN_MARGIN && !pos.isInsufficientMaterial()) {
+      result.line.length = i + 1;
+      result.gain = gain;
+      result.verdict = describeGain(gain);
+      break;
+    }
+  }
+  return result;
+}
+
+// Return the continuation for a correct move, null for a missed tactic.
+export function gradeTactic(fen: string, move: number): string[] | null {
+  const best = solveTactic(fen);
+  if (best.bestUci === toUci(move)) return best.line.slice(1);
+  const { scores } = new TacticSearch().scoreRootMoves(fen, TACTIC_DEPTH, [move], Infinity);
+  return scores[0].score >= best.score - TACTIC_TOLERANCE ? [] : null;
 }

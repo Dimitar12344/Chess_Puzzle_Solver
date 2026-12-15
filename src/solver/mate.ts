@@ -270,7 +270,7 @@ export class MateSolver {
       p.makeMove(r);
       const len = this.exactMate(n - 1);
       const reply = this.mateMove(len);
-      out.push({ defence, line: reply === null ? [] : [toSan(p, reply)], mateIn: len + 1 });
+      out.push({ defence, line: reply === null ? [] : [toSan(p, reply)], mateIn: len });
       p.unmakeMove();
     }
     p.unmakeMove();

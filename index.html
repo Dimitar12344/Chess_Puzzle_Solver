@@ -16,6 +16,16 @@
       <section class="board-col">
         <div class="board-wrap">
           <div id="board" class="board" role="img"></div>
+          <dialog id="promotion" aria-labelledby="promotion-title">
+            <form method="dialog">
+              <h3 id="promotion-title">Promote pawn to</h3>
+              <button value="5">Queen</button>
+              <button value="4">Rook</button>
+              <button value="3">Bishop</button>
+              <button value="2">Knight</button>
+              <button value="">Cancel</button>
+            </form>
+          </dialog>
           <div id="banner" class="banner" hidden>
             <div id="banner-text"></div>
             <button id="banner-random" class="banner-btn">Try a random puzzle</button>
@@ -56,30 +66,9 @@
           <button id="random-puzzle">Random</button>
         </div>
 
-        <label for="fen">FEN</label>
-        <textarea id="fen" rows="2" spellcheck="false"></textarea>
-        <p id="fen-error" class="error" role="alert"></p>
-
-        <div class="row">
-          <div>
-            <label for="depth">Search up to</label>
-            <select id="depth">
-              <option value="1">Mate in 1</option>
-              <option value="2">Mate in 2</option>
-              <option value="3" selected>Mate in 3</option>
-              <option value="4">Mate in 4</option>
-              <option value="5">Mate in 5</option>
-              <option value="6">Mate in 6</option>
-            </select>
-          </div>
-          <div>
-            <label for="time">Time limit</label>
-            <select id="time">
-              <option value="5000">5 s</option>
-              <option value="15000" selected>15 s</option>
-              <option value="60000">60 s</option>
-            </select>
-          </div>
+        <div class="timer-box">
+          <span class="timer-label">Timer</span>
+          <span id="timer" class="timer" role="timer" aria-label="Elapsed puzzle time">0:00</span>
         </div>
 
         <div class="row">
@@ -87,7 +76,7 @@
           <button id="stop" disabled>Stop</button>
         </div>
 
-        <div id="status" class="status" aria-live="polite">Pick a puzzle or paste a FEN.</div>
+        <div id="status" class="status" aria-live="polite">Pick a puzzle.</div>
 
         <div id="moves" hidden>
           <h3>Moves</h3>

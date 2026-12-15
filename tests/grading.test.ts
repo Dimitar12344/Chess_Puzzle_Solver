@@ -18,8 +18,9 @@ describe('move grading', () => {
     expect(mateAfter(SMOTHERED, ['Qg8+'])).toBe(2);
   });
 
-  it('accepts a slower move that still forces mate', () => {
+  it('distinguishes a slower forced mate from the advertised mate in two', () => {
     // Nf7+ is not the fastest, but it leads to the Philidor mate in 4
+    expect(mateAfter(SMOTHERED, ['Nf7+'], 2)).toBe(0);
     expect(mateAfter(SMOTHERED, ['Nf7+'])).toBe(4);
   });
 

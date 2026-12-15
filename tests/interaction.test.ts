@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSquare as sq } from '../src/engine/constants';
+import { KNIGHT, parseSquare as sq } from '../src/engine/constants';
 import { toSan } from '../src/engine/notation';
 import { Position } from '../src/engine/position';
 import { findMove, targetsFrom } from '../src/ui/interaction';
@@ -23,6 +23,12 @@ describe('board interaction', () => {
   it('promotes to a queen by default', () => {
     const pos = Position.fromFen('8/4P3/8/8/8/8/k7/7K w - - 0 1');
     expect(toSan(pos, findMove(pos, sq('e7'), sq('e8'))!)).toBe('e8=Q');
+  });
+
+  it('allows the checking knight promotion in the material puzzle', () => {
+    const pos = Position.fromFen('6B1/p7/2k2q2/2Pp4/2P5/1K1pP3/2pPQ3/8 b - - 0 3');
+    const m = findMove(pos, sq('c2'), sq('c1'), KNIGHT)!;
+    expect(toSan(pos, m)).toBe('c1=N+');
   });
 
   it('handles castling by dragging the king two squares', () => {

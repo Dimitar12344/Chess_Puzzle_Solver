@@ -8,8 +8,8 @@ export function targetsFrom(pos: Position, from: number): number[] {
 }
 
 // promotions default to a queen
-export function findMove(pos: Position, from: number, to: number): number | null {
+export function findMove(pos: Position, from: number, to: number, promotion = QUEEN): number | null {
   const moves = pos.legalMoves().filter((m) => moveFrom(m) === from && moveTo(m) === to);
   if (moves.length === 0) return null;
-  return moves.find((m) => movePromotion(m) === QUEEN) ?? moves[0];
+  return moves.find((m) => !movePromotion(m) || movePromotion(m) === promotion) ?? null;
 }

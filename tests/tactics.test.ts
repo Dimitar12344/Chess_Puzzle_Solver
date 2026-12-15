@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TACTIC_DEPTH, TacticSearch, describeGain, formatScore, materialBalance } from '../src/solver/tactics';
+import { parseMove } from '../src/engine/notation';
+import { TACTIC_DEPTH, WIN_MARGIN, gradeTactic, solveTactic, isMateScore, TacticSearch, describeGain, formatScore, materialBalance } from '../src/solver/tactics';
 import { Position } from '../src/engine/position';
 import { TACTICS } from '../src/ui/generated-tactics';
 
@@ -51,7 +52,29 @@ describe('win-material puzzles', () => {
     const start = materialBalance(pos, pos.turn);
     const { scores, complete } = new TacticSearch().scoreRootMoves(fen, TACTIC_DEPTH, undefined, 8000);
     expect(complete).toBe(true);
-    expect(scores[0].score - start).toBeGreaterThanOrEqual(200);
+    expect(isMateScore(scores[0].score)).toBe(false);
+    expect(scores[0].score - start).toBeGreaterThanOrEqual(WIN_MARGIN);
     expect(scores[0].score - scores[1].score).toBeGreaterThanOrEqual(200);
+  });
+});
+
+describe('playable material solutions', () => {
+  it.each(TACTICS)('plays $name to a real gain after the defence ($fen)', ({ fen }) => {
+    const pos = Position.fromFen(fen);
+    const player = pos.turn;
+    const start = materialBalance(pos, player);
+    const result = solveTactic(fen);
+    const key = parseMove(pos, result.best)!;
+    expect(gradeTactic(fen, key)).toEqual(result.line.slice(1));
+    for (const san of result.line) {
+      const move = parseMove(pos, san);
+      expect(move).not.toBeNull();
+      expect(pos.makeMove(move!)).toBe(true);
+    }
+    expect(pos.turn).toBe(player);
+    expect(pos.hasLegalMove()).toBe(true);
+    expect(pos.isInsufficientMaterial()).toBe(false);
+    expect(result.gain).toBe(materialBalance(pos, player) - start);
+    expect(result.gain).toBeGreaterThanOrEqual(WIN_MARGIN);
   });
 });

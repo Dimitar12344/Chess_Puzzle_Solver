@@ -1,22 +1,21 @@
 /// <reference lib="webworker" />
 import { MateSolver, solveMate, type MateResult, type MateProgress } from './mate';
 import { chooseReply } from './opponent';
-import { TACTIC_DEPTH, TacticSearch, type BestResult } from './tactics';
+import { gradeTactic, solveTactic, TacticSearch, type BestResult } from './tactics';
 
 export type WorkerRequest =
   | { type: 'solve'; fen: string; maxMoves: number; timeLimitMs: number }
   | { type: 'reply'; fen: string; id: number }
   | { type: 'grade'; fen: string; maxMoves: number; id: number }
-  | { type: 'grade-tactic'; fen: string; uci: string; id: number }
-  | { type: 'best'; fen: string; timeLimitMs: number };
+  | { type: 'grade-tactic'; fen: string; move: number; id: number }
+  | { type: 'best'; fen: string; material: boolean };
 
 export type WorkerMessage =
   | { type: 'progress'; progress: MateProgress }
   | { type: 'result'; result: MateResult }
   | { type: 'reply'; id: number; move: number | null }
   | { type: 'grade'; id: number; length: number; searched: number; maxMoves: number }
-  // played: score of the move you made; best: score of the best move; both for the side that moved
-  | { type: 'grade-tactic'; id: number; played: number | null; best: number | null; bestSan: string }
+  | { type: 'grade-tactic'; id: number; continuation: string[] | null }
   | { type: 'best'; result: BestResult }
   | { type: 'error'; message: string };
 
@@ -31,16 +30,12 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       return;
     }
     if (req.type === 'grade-tactic') {
-      const search = new TacticSearch();
-      const { scores, complete } = search.scoreRootMoves(req.fen, TACTIC_DEPTH, undefined, 4000);
-      const played = scores.find((x) => x.uci === req.uci);
-      const best = complete ? scores[0] : undefined;
-      const bestSan = best ? new TacticSearch().search(req.fen, { maxDepth: TACTIC_DEPTH, timeLimitMs: 1500 }).best : '';
-      post({ type: 'grade-tactic', id: req.id, played: played?.score ?? null, best: best?.score ?? null, bestSan });
+      post({ type: 'grade-tactic', id: req.id, continuation: gradeTactic(req.fen, req.move) });
       return;
     }
     if (req.type === 'best') {
-      post({ type: 'best', result: new TacticSearch().search(req.fen, { maxDepth: 10, timeLimitMs: req.timeLimitMs }) });
+      const result = req.material ? solveTactic(req.fen) : new TacticSearch().search(req.fen);
+      post({ type: 'best', result });
       return;
     }
     if (req.type === 'reply') {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { parseMove } from '../src/engine/notation';
+import { Position } from '../src/engine/position';
 import { solveMate } from '../src/solver/mate';
 import { PUZZLES } from '../src/ui/puzzles';
 
@@ -19,6 +21,7 @@ describe('mate solver', () => {
   it('lists every defence to the key move', () => {
     const r = solveMate('kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1');
     expect(r.keys).toEqual(['Ra6']);
+    expect(r.variations.every((v) => v.mateIn === 1)).toBe(true);
     expect(r.variations.map((v) => v.defence).sort()).toEqual(['Bc7', 'Bd6', 'Be5', 'Bf4', 'Bg3', 'Bh2', 'bxa6']);
     expect(r.variations.find((v) => v.defence === 'bxa6')!.line).toEqual(['b7#']);
   });
@@ -61,5 +64,13 @@ describe('mate solver', () => {
     expect(r.status).toBe('mate');
     expect(r.mateIn).toBe(expected);
     expect(r.keys).toHaveLength(1);
+    const pos = Position.fromFen(fen);
+    expect(r.line).toHaveLength(2 * expected - 1);
+    for (const san of r.line) {
+      const move = parseMove(pos, san);
+      expect(move).not.toBeNull();
+      expect(pos.makeMove(move!)).toBe(true);
+    }
+    expect(pos.isCheckmate()).toBe(true);
   });
 });
