@@ -59,6 +59,8 @@ main {
   line-height: 1;
   user-select: none;
   font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", serif;
+  position: relative;
+  z-index: 1;
 }
 /* classic: solid shapes, white with a dark outline */
 .pc.w { color: #ffffff; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
@@ -179,7 +181,24 @@ th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
   pointer-events: none;
   animation: pop 0.25s ease-out;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  z-index: 3;
 }
+.banner[hidden] { display: none; }
+.banner-btn {
+  pointer-events: auto;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+}
+.banner-btn:hover { filter: brightness(1.1); }
 @keyframes pop { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
 
 .hint { margin: 8px 0 0; font-size: 0.85rem; color: var(--muted); }
@@ -214,3 +233,31 @@ button.small { padding: 4px 10px; font-size: 0.85rem; margin-top: 8px; align-sel
 
 .label-row { display: flex; justify-content: space-between; align-items: baseline; }
 .count { font-size: 0.8rem; color: var(--muted); }
+
+/* move feedback: light green or red square with a badge in the top-left corner */
+.sq.good, .sq.bad { box-shadow: none; }
+.sq.good { background-color: #b9e4b0 !important; }
+.sq.bad { background-color: #f4b6b1 !important; }
+.badge {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  z-index: 4;
+  width: 32%;
+  max-width: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 800;
+  font-size: clamp(0.6rem, 1.8vw, 0.9rem);
+  line-height: 1;
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: badge-pop 0.2s ease-out;
+}
+.badge.good { background: #2e9d4f; }
+.badge.bad { background: #d23c32; }
+@keyframes badge-pop { from { transform: scale(0.4); opacity: 0; } }

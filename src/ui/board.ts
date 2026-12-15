@@ -20,6 +20,11 @@ export interface Highlight {
   to: number;
 }
 
+export interface Mark {
+  sq: number;
+  kind: 'good' | 'bad';
+}
+
 interface Drag {
   from: number;
   ghost: HTMLElement;
@@ -33,6 +38,7 @@ export class BoardView {
 
   private pos: Position | null = null;
   private last?: Highlight;
+  private mark?: Mark;
   private selected = -1;
   private targets: number[] = [];
   private drag: Drag | null = null;
@@ -44,10 +50,11 @@ export class BoardView {
     window.addEventListener('pointercancel', () => this.endDrag());
   }
 
-  render(pos: Position, last?: Highlight): void {
+  render(pos: Position, last?: Highlight, mark?: Mark): void {
     this.endDrag();
     this.pos = pos;
     this.last = last;
+    this.mark = mark;
     this.selected = -1;
     this.targets = [];
     this.paint();
@@ -75,6 +82,14 @@ export class BoardView {
         cell.dataset.sq = String(sq);
         if (this.last && (sq === this.last.from || sq === this.last.to)) cell.classList.add('last');
         if (sq === checkSq) cell.classList.add('check');
+        if (this.mark?.sq === sq) {
+          cell.classList.add(this.mark.kind);
+          const badge = document.createElement('i');
+          badge.className = `badge ${this.mark.kind}`;
+          badge.textContent = this.mark.kind === 'good' ? '✓' : '✕';
+          badge.setAttribute('aria-label', this.mark.kind === 'good' ? 'Correct move' : 'Wrong move');
+          cell.append(badge);
+        }
         if (sq === this.selected) cell.classList.add('selected');
         if (col === 0) cell.dataset.rank = String(rank + 1);
         if (row === 7) cell.dataset.file = 'abcdefgh'[file];

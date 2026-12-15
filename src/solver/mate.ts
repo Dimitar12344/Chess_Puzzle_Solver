@@ -49,6 +49,24 @@ export class MateSolver {
   // defender moves that refuted something recently, indexed by depth
   private killers: number[][] = [];
 
+  // `fen` is the position right after the attacker's move. True if every reply
+  // still loses within the attacker's remaining `movesLeft` moves (including
+  // the one just played). Used to grade moves played on the board.
+  stillMates(fen: string, movesLeft: number, timeLimitMs = 3000): boolean | null {
+    this.pos = Position.fromFen(fen);
+    this.tt.clear();
+    this.nodes = 0;
+    this.start = performance.now();
+    this.deadline = this.start + timeLimitMs;
+    this.killers = Array.from({ length: movesLeft + 2 }, () => []);
+    try {
+      return this.defenderLoses(movesLeft);
+    } catch (e) {
+      if (e instanceof Timeout) return null;
+      throw e;
+    }
+  }
+
   solve(fen: string, opts: MateOptions = {}): MateResult {
     const maxMoves = opts.maxMoves ?? 5;
     this.pos = Position.fromFen(fen);

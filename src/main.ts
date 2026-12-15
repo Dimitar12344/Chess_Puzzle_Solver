@@ -3,7 +3,7 @@ import { parseMove, toSan } from './engine/notation';
 import { FenError, Position } from './engine/position';
 import type { MateResult } from './solver/mate';
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
-import { BoardView, type Highlight } from './ui/board';
+import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
 import { PUZZLES } from './ui/puzzles';
 
@@ -18,11 +18,13 @@ const stopBtn = $<HTMLButtonElement>('stop');
 const statusEl = $('status');
 const resultEl = $('result');
 const banner = $('banner');
+const bannerText = $('banner-text');
 
 interface Frame {
   pos: Position;
   last?: Highlight;
   san?: string;
+  mark?: Mark;
 }
 
 let rootFen = '';
@@ -33,6 +35,10 @@ let worker: Worker | null = null;
 // separate worker for computer replies so a running Solve isn't interrupted
 let npcWorker: Worker | null = null;
 let npcRequest = 0;
+// mate length of the loaded puzzle, used to judge moves; null for custom positions
+let puzzleMateIn: number | null = null;
+let gradeWorker: Worker | null = null;
+let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
 // one group per mate length, numbered within the group
@@ -73,7 +79,7 @@ function loadFen(fen: string): boolean {
 
 function draw(): void {
   const f = frames[frame];
-  boardView.render(f.pos, f.last);
+  boardView.render(f.pos, f.last, f.mark);
   showBanner(f.pos);
   document.querySelectorAll('#line .mv').forEach((el, i) => {
     el.classList.toggle('active', i + 1 === frame);
@@ -84,7 +90,7 @@ function showBanner(pos: Position): void {
   let text = '';
   if (pos.isCheckmate()) text = `Checkmate! ${pos.turn === BLACK ? 'White' : 'Black'} wins`;
   else if (pos.isStalemate()) text = 'Stalemate';
-  banner.textContent = text;
+  bannerText.textContent = text;
   banner.hidden = !text;
 }
 
@@ -109,9 +115,68 @@ function addMove(move: number): void {
 // you play the side to move in the puzzle; the computer plays the other side
 function playMove(move: number): void {
   cancelReply();
+  const playerSide = frames[0].pos.turn;
+  const byPlayer = frames[frame].pos.turn === playerSide;
   addMove(move);
   const pos = frames[frame].pos;
-  if (npcToggle.checked && pos.turn !== frames[0].pos.turn && pos.hasLegalMove()) requestReply();
+  if (!byPlayer) return;
+  // until the move is judged, keep the board locked so the computer doesn't reply to a wrong move
+  if (puzzleMateIn !== null && !earlierMistake()) {
+    gradeMove(frame, () => {
+      if (frames[frame]?.mark?.kind === 'good') maybeReply();
+    });
+    return;
+  }
+  maybeReply();
+
+  function maybeReply(): void {
+    if (npcToggle.checked && pos.turn !== playerSide && pos.hasLegalMove()) requestReply();
+  }
+}
+
+// moves the player has made so far in this line (1 for their first move)
+function playerMoveNumber(k: number): number {
+  return Math.ceil(k / 2);
+}
+
+function earlierMistake(): boolean {
+  return frames.slice(1, frame).some((f) => f.mark?.kind === 'bad');
+}
+
+function gradeMove(k: number, done: () => void): void {
+  const f = frames[k];
+  const movesLeft = (puzzleMateIn ?? 0) - playerMoveNumber(k) + 1;
+  const to = f.last!.to;
+  // a mate on the board is right no matter how long it took
+  if (f.pos.isCheckmate()) {
+    setMark(k, { sq: to, kind: 'good' });
+    done();
+    return;
+  }
+  if (movesLeft <= 0) {
+    setMark(k, { sq: to, kind: 'bad' });
+    done();
+    return;
+  }
+  gradeWorker ??= makeWorker();
+  const id = ++gradeRequest;
+  setThinking(true, 'Checking your move…');
+  gradeWorker.onmessage = (e: MessageEvent<WorkerMessage>) => {
+    const msg = e.data;
+    if (msg.type !== 'grade' || msg.id !== gradeRequest || id !== gradeRequest) return;
+    setThinking(false);
+    // null means the check timed out; leave the move unmarked and carry on
+    if (msg.correct !== null) setMark(k, { sq: to, kind: msg.correct ? 'good' : 'bad' });
+    if (msg.correct === false) statusEl.textContent = 'Not the best move. Step back with ◀ and try again.';
+    done();
+  };
+  gradeWorker.postMessage({ type: 'grade', fen: f.pos.toFen(), movesLeft, id } satisfies WorkerRequest);
+}
+
+function setMark(k: number, mark: Mark): void {
+  if (!frames[k]) return;
+  frames[k].mark = mark;
+  if (k === frame) draw();
 }
 
 function requestReply(): void {
@@ -141,12 +206,15 @@ function requestReply(): void {
 
 function cancelReply(): void {
   npcRequest++;
+  gradeRequest++;
   setThinking(false);
 }
 
-function setThinking(on: boolean): void {
+function setThinking(on: boolean, text = 'Computer is thinking…'): void {
   boardView.locked = on;
-  $('thinking').hidden = !on;
+  const el = $('thinking');
+  el.textContent = text;
+  el.hidden = !on;
 }
 
 function makeWorker(): Worker {
@@ -285,6 +353,7 @@ function loadPuzzle(i: number): void {
   fenInput.value = p.fen;
   $<HTMLSelectElement>('depth').value = String(Math.max(3, p.mateIn));
   loadFen(fenInput.value);
+  puzzleMateIn = p.mateIn;
   const side = Position.fromFen(p.fen).turn === BLACK ? 'Black' : 'White';
   statusEl.textContent = `${side} to move and mate in ${p.mateIn}.`;
 }
@@ -296,9 +365,18 @@ $('next-puzzle').onclick = () => {
   const i = sample.value === 'custom' ? -1 : Number(sample.value);
   loadPuzzle((i + 1) % PUZZLES.length);
 };
-$('random-puzzle').onclick = () => loadPuzzle(Math.floor(Math.random() * PUZZLES.length));
+function randomPuzzle(): void {
+  // avoid giving the same puzzle twice in a row
+  const current = sample.value === 'custom' ? -1 : Number(sample.value);
+  let i = Math.floor(Math.random() * PUZZLES.length);
+  if (i === current) i = (i + 1) % PUZZLES.length;
+  loadPuzzle(i);
+}
+$('random-puzzle').onclick = randomPuzzle;
+$('banner-random').onclick = randomPuzzle;
 fenInput.oninput = () => {
   sample.value = 'custom';
+  puzzleMateIn = null;
   loadFen(fenInput.value);
 };
 boardView.onMove = playMove;
