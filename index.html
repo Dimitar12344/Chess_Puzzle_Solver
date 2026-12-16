@@ -19,10 +19,12 @@
           <dialog id="promotion" aria-labelledby="promotion-title">
             <form method="dialog">
               <h3 id="promotion-title">Promote pawn to</h3>
-              <button value="5">Queen</button>
-              <button value="4">Rook</button>
-              <button value="3">Bishop</button>
-              <button value="2">Knight</button>
+              <div class="pv promotion-options">
+                <button value="5" aria-label="Queen"></button>
+                <button value="4" aria-label="Rook"></button>
+                <button value="3" aria-label="Bishop"></button>
+                <button value="2" aria-label="Knight"></button>
+              </div>
               <button value="">Cancel</button>
             </form>
           </dialog>

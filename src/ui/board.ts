@@ -194,6 +194,18 @@ export class BoardView {
     if (!movePromotion(move)) return this.onMove(move);
     const pos = this.pos;
     const dialog = document.getElementById('promotion') as HTMLDialogElement;
+    const options = dialog.querySelector<HTMLElement>('.promotion-options')!;
+    const set = document.documentElement.dataset.pieces;
+    // Always show silhouettes, even when the board uses letter discs.
+    options.dataset.pieces = set === 'letters' ? 'classic' : set ?? 'classic';
+    const white = pos.turn === WHITE;
+    for (const button of options.querySelectorAll('button')) {
+      const piece = document.createElement('span');
+      piece.className = white ? 'pc w' : 'pc b';
+      piece.setAttribute('aria-hidden', 'true');
+      piece.textContent = pieceGlyph(options.dataset.pieces, Number(button.value), white);
+      button.replaceChildren(piece);
+    }
     dialog.returnValue = '';
     dialog.onclose = () => {
       if (!dialog.returnValue || this.pos !== pos || this.locked) return;

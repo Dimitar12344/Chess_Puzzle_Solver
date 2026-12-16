@@ -267,7 +267,10 @@ button.small { padding: 4px 10px; font-size: 0.85rem; margin-top: 8px; align-sel
 .timer { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
 .timer.done { color: var(--accent); }
 
-#promotion { border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
+#promotion { border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-align: center; }
 #promotion::backdrop { background: rgb(0 0 0 / 35%); }
-#promotion h3 { margin-top: 0; }
-#promotion button { margin: 3px 0; }
+#promotion h3 { margin: 0 0 12px; }
+.promotion-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(76vw, 296px); margin-bottom: 12px; }
+.promotion-options button { display: grid; place-items: center; aspect-ratio: 1; padding: 0; background: var(--light); border: 0; }
+.promotion-options .pc { font-size: clamp(1.75rem, 11vw, 3rem); }
+.promotion-options button:is(:hover, :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
