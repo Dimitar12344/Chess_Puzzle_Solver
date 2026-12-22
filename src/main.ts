@@ -534,9 +534,11 @@ function loadPuzzle(i: number): void {
 sample.onchange = () => {
   loadPuzzle(Number(sample.value));
 };
-$('next-puzzle').onclick = () => {
+function nextPuzzle(): void {
   loadPuzzle((Number(sample.value) + 1) % PUZZLES.length);
-};
+}
+$('next-puzzle').onclick = nextPuzzle;
+$('banner-next').onclick = nextPuzzle;
 function randomPuzzle(): void {
   // avoid giving the same puzzle twice in a row
   const current = Number(sample.value);
