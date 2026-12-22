@@ -7,13 +7,14 @@ import { solveTactic } from '../src/solver/tactics';
 import { Uci, agrees } from '../src/solver/uci';
 
 const base = 'node_modules/stockfish/bin/stockfish-18-lite-single';
-const out = 'dist/engine';
+const dev = process.argv.includes('--dev');
+const out = dev ? 'public/engine' : 'dist/engine';
 const building = process.argv.includes('--build');
-if (building) {
+if (building || dev) {
   mkdirSync(out, { recursive: true });
   for (const ext of ['js', 'wasm']) copyFileSync(base + '.' + ext, out + '/stockfish-18-lite-single.' + ext);
   writeFileSync(out + '/NOTICE.txt', 'Stockfish.js 18.0.8, GPL-3.0. Unmodified lite single-thread build.\n' +
-    'Source and build instructions: https://github.com/nmrugg/stockfish.js/tree/v18.0.8\n' +
+    'Source and build instructions: https://github.com/nmrugg/stockfish.js\n' +
     'Package: https://registry.npmjs.org/stockfish/-/stockfish-18.0.8.tgz\n' +
     'License: https://www.gnu.org/licenses/gpl-3.0.txt\n');
 }
@@ -51,4 +52,4 @@ async function audit() {
     writeFileSync(building ? 'dist/stockfish.json' : 'stockfish.json', JSON.stringify({ summary, results }, null, 2));
   } finally { child.kill(); }
 }
-if (!building || process.env.GITHUB_ACTIONS === 'true') await audit();
+if (!dev && (!building || process.env.GITHUB_ACTIONS === 'true')) await audit();

@@ -4,7 +4,19 @@ A chess puzzle site with its own engine, written from scratch in TypeScript. You
 
 **Live site: https://dimitar12344.github.io/Chess_Puzzle_Solver/**
 
-There are no runtime dependencies. The move generator, the search algorithms and the UI are all written by hand, without chess.js or a UI framework.
+The numbered puzzles run independently of Stockfish. The move generator, the search algorithms and the UI are all written by hand, without chess.js or a UI framework.
+
+## Generated practice
+
+Choose **Generate puzzle** to play a quick checkmate, a deeper checkmate or a material tactic. A worker plays randomized legal games, searches for a single winning key and skips positions already in the ladder or seen in this session. The browser downloads Stockfish 18 Lite only when generating. Next generates another challenge of the same kind. Choose a number or Random to return to the ladder.
+
+Stockfish must agree on the first move and mate distance for checkmates. For material tactics it must also agree on the next attacking move after the built-in reply and evaluate the resulting line in the player's favour. These are depth-12 checks. They cannot guarantee perfect play.
+
+## Independent ladder check
+
+Run `npm run validate` to write `stockfish.json` or [download the latest deployment report](https://dimitar12344.github.io/Chess_Puzzle_Solver/stockfish.json). Each deployment compares the custom solver's first move against Stockfish, checking the requested mate distance or a positive centipawn evaluation for material. A disagreement calls for review. Equivalent moves and shallow search can both cause discrepancies.
+
+[Stockfish.js](https://github.com/nmrugg/stockfish.js) is distributed separately under [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html). The worker uses the unmodified [18.0.8 package](https://registry.npmjs.org/stockfish/-/stockfish-18.0.8.tgz).
 
 ## Features
 

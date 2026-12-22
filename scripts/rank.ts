@@ -1,32 +1,15 @@
 // Offline estimates for the puzzle ladder. Run with npx tsx scripts/rank.ts.
 import { writeFileSync } from 'node:fs';
-import { Position } from '../src/engine/position';
-import { parseMove } from '../src/engine/notation';
+import { estimateLine } from '../src/solver/estimate';
 import { solveMate } from '../src/solver/mate';
 import { solveTactic } from '../src/solver/tactics';
 import { PUZZLES, type Puzzle } from '../src/ui/puzzles';
 
 function estimate(p: Puzzle): number {
-  const pos = Position.fromFen(p.fen);
   const result = p.mateIn
     ? solveMate(p.fen, { maxMoves: p.mateIn, findAllKeys: true })
     : solveTactic(p.fen);
-  if (!result.line.length) throw Error(p.fen);
-  let choices = 0, quiet = 0, replies = 0;
-  for (const [i, san] of result.line.entries()) {
-    if (i % 2 === 0) {
-      choices += Math.log2(pos.legalMoves().length);
-      if (!/[+#x]/.test(san)) quiet++;
-    }
-    const move = parseMove(pos, san);
-    if (move === null || !pos.makeMove(move)) throw Error(p.fen);
-    if (!i) replies = pos.legalMoves().length;
-  }
-  // Depth dominates. Non-forcing moves, more candidates and more defences add difficulty.
-  const depth = Math.ceil(result.line.length / 2);
-  if (p.mateIn === 1) return Math.round(10 * choices + Math.log2(result.nodes + 1));
-  const base = p.mateIn ? 100 * (depth - 1) : 125 + 45 * (depth - 1);
-  return Math.round(base + 3 * choices + 18 * quiet + 5 * Math.log2(replies + 1) + Math.log2(result.nodes + 1));
+  return estimateLine(p, result);
 }
 
 const scores = PUZZLES.map(p => [p.fen, estimate(p)] as const).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));

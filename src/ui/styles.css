@@ -378,3 +378,22 @@ button.small { padding: 4px 10px; font-size: 0.85rem; margin-top: 8px; align-sel
 @media (prefers-reduced-motion: reduce) {
   #trail button { transition: none; }
 }
+
+#generate {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  width: 100%; margin-top: 12px; border-radius: 9px; border: 1px solid #d4e2d5;
+  font-size: .92rem; font-weight: 700; color: var(--accent); background: #eff5ed;
+}
+#generate:hover { background: #e3efdf; }
+#generator {
+  width: min(380px, 94vw); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px; color: var(--ink); background: var(--panel); box-shadow: 0 12px 45px #21190e33;
+}
+#generator::backdrop { background: #201b1566; }
+#generator h2 { margin: 0; }
+#generator p { color: var(--muted); line-height: 1.45; font-size: .92rem; }
+#gen-mode { display: block; width: 100%; margin-top: 6px; }
+#gen-start { flex: 1; }
+#gen-status { min-height: 2.9em; }
+#generator small { display: block; margin-top: 18px; font-size: .76rem; color: var(--muted); }
+#generator a { color: var(--accent); }

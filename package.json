@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Mate-in-N puzzle solver and tactical search engine written from scratch in TypeScript",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build && tsx scripts/stockfish.ts --build",
+    "dev": "tsx scripts/stockfish.ts --dev && vite",
+    "build": "tsc && vite build && tsx scripts/stockfish.ts --build && node scripts/check-practice.mjs",
     "validate": "tsx scripts/stockfish.ts",
     "preview": "vite preview",
     "test": "vitest run",

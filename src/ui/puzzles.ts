@@ -4,6 +4,7 @@ import { TACTICS } from './generated-tactics';
 
 // mate puzzles have mateIn; win-material puzzles have kind 'material' instead
 export interface Puzzle {
+  estimate?: number;
   name: string;
   fen: string;
   mateIn?: number;
@@ -38,7 +39,7 @@ const thresholds = [
 const tiers = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'];
 
 export function rating(puzzle: Puzzle): number {
-  const score = difficulty[puzzle.fen];
+  const score = puzzle.estimate ?? difficulty[puzzle.fen];
   for (let i = thresholds.length - 1; i > 0; i--) {
     if (score >= thresholds[i]) return i / 2;
   }

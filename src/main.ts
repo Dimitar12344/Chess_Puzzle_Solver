@@ -6,7 +6,7 @@ import { WIN_MARGIN, formatScore, materialBalance, type BestResult } from './sol
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
-import { PUZZLES, rating, tier } from './ui/puzzles';
+import { PUZZLES, rating, tier, type Puzzle } from './ui/puzzles';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -37,6 +37,8 @@ let npcWorker: Worker | null = null;
 let npcRequest = 0;
 let puzzleMateIn: number | null = null;
 let materialPuzzle = false;
+let practice: Puzzle | null = null;
+let rankedIndex = 0;
 let gradeWorker: Worker | null = null;
 let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
@@ -45,6 +47,10 @@ const npcToggle = $<HTMLInputElement>('npc');
 for (const i of PUZZLES.keys()) {
   sample.append(new Option(`#${i + 1}`, String(i)));
 }
+
+const practiceOption = new Option('New', 'practice');
+practiceOption.hidden = practiceOption.disabled = true;
+sample.append(practiceOption);
 
 // Use positions rather than list numbers so progress survives puzzle reordering.
 const storageKey = 'chess-solver:completed';
@@ -63,8 +69,8 @@ function renderTrail(index: number): void {
   progress.max = PUZZLES.length;
   progress.value = completed.size;
   $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
-  const active = PUZZLES[index];
-  $('tier').textContent = tier(active);
+  const active = practice ?? PUZZLES[index];
+  $('tier').textContent = practice ? "Practice" : tier(active);
   $('difficulty').textContent = `${rating(active)}/10`;
   $('puzzle-name').textContent = active.name;
   const first = index - index % stops.length;
@@ -80,7 +86,7 @@ function renderTrail(index: number): void {
     tile.style.top = y / 4.8 + '%';
     tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${rating(puzzle)}/10 · ${puzzle.name}${done ? ' · Solved' : ''}`;
     tile.setAttribute('aria-label', tile.title);
-    if (i === index) tile.setAttribute('aria-current', 'step');
+    if (!practice && i === index) tile.setAttribute('aria-current', 'step');
     if (done) tile.classList.add('solved');
     tile.textContent = done ? '✓' : String(i + 1);
     tile.onclick = () => loadPuzzle(i);
@@ -255,7 +261,7 @@ function checkMaterialSolved(): void {
 function materialWon(): boolean {
   if (!materialPuzzle || frame < 2 || earlierMistake()) return false;
   const start = frames[0].pos;
-  const target = PUZZLES[Number(sample.value)].target ?? WIN_MARGIN;
+  const target = (practice ?? PUZZLES[rankedIndex]).target ?? WIN_MARGIN;
   const pos = frames[frame].pos;
   return pos.turn === start.turn && pos.hasLegalMove() && !pos.isInsufficientMaterial()
     && materialBalance(pos, start.turn) - materialBalance(start, start.turn) >= target;
@@ -504,7 +510,7 @@ function startTimer(): void {
 }
 
 function stopTimer(finished = false): void {
-  if (finished && timerHandle !== null) {
+  if (finished && !practice && timerHandle !== null) {
     const index = Number(sample.value);
     completed.add(PUZZLES[index].fen);
     try { localStorage.setItem(storageKey, JSON.stringify([...completed])); } catch { /* Session only. */ }
@@ -518,30 +524,96 @@ function stopTimer(finished = false): void {
   }
 }
 
-function loadPuzzle(i: number): void {
-  const p = PUZZLES[i];
-  sample.value = String(i);
+function loadPuzzle(i: number, fresh: Puzzle | null = null): void {
+  rankedIndex = i;
+  practice = fresh;
+  const p = fresh ?? PUZZLES[i];
+  sample.value = fresh ? 'practice' : String(i);
   renderTrail(i);
   puzzleMateIn = p.mateIn ?? null;
   materialPuzzle = p.kind === 'material';
   loadFen(p.fen);
   const side = frames[0].pos.turn === BLACK ? 'Black' : 'White';
   $('side').classList.toggle('black', side === 'Black');
-  statusEl.textContent = `${side} to move.`;
+  statusEl.textContent = `${side} to move.` + (practice ? ' Verified by Stockfish.' : '');
   startTimer();
 }
+
+const dialog = $<HTMLDialogElement>('generator');
+const mode = $<HTMLSelectElement>('gen-mode');
+const start = $<HTMLButtonElement>('gen-start');
+const message = $('gen-status');
+const seen = new Set(PUZZLES.map(p => p.fen.split(' ')[0]));
+let lastMode = mode.value;
+let generator: Worker | null = null;
+let deadline: number | undefined;
+
+function stopGeneration(): void {
+  clearTimeout(deadline);
+  generator?.terminate();
+  generator = null;
+  start.disabled = mode.disabled = false;
+}
+
+function generate(): void {
+  stopGeneration();
+  message.textContent = 'Starting Stockfish…';
+  start.disabled = mode.disabled = true;
+  try {
+    const worker = new Worker(new URL('./solver/generate-worker.ts', import.meta.url), { type: 'module' });
+    generator = worker;
+    const fail = (reason: string) => {
+      if (generator !== worker) return;
+      stopGeneration();
+      message.textContent = reason;
+    };
+    worker.onerror = () => fail('Unable to load the generator. Check your connection and retry.');
+    deadline = window.setTimeout(() => fail('No verified position found in time. Try again.'), 45000);
+    worker.onmessage = ({ data }) => {
+      if (generator !== worker) return;
+      if (data.error) return fail(data.error);
+      if (data.status) { message.textContent = data.status; return; }
+      stopGeneration();
+      lastMode = mode.value;
+      seen.add(data.puzzle.fen.split(' ')[0]);
+      dialog.close();
+      loadPuzzle(rankedIndex, { ...data.puzzle, estimate: data.score });
+    };
+    worker.postMessage({
+      mode: mode.value, excluded: [...seen],
+      engineUrl: new URL('engine/stockfish-18-lite-single.js', document.baseURI).href,
+    });
+  } catch {
+    stopGeneration();
+    message.textContent = 'This browser could not start the generator.';
+  }
+}
+
+$('generate').onclick = () => {
+  message.textContent = 'Stockfish checks each position before you play.';
+  dialog.showModal();
+};
+start.onclick = generate;
+dialog.oncancel = stopGeneration;
+$('gen-cancel').onclick = () => { stopGeneration(); dialog.close(); };
 
 sample.onchange = () => {
   loadPuzzle(Number(sample.value));
 };
 function nextPuzzle(): void {
-  loadPuzzle((Number(sample.value) + 1) % PUZZLES.length);
+  if (practice) {
+    mode.value = lastMode;
+    dialog.showModal();
+    generate();
+    return;
+  }
+  loadPuzzle((rankedIndex + 1) % PUZZLES.length);
 }
 $('next-puzzle').onclick = nextPuzzle;
 $('banner-next').onclick = nextPuzzle;
 function randomPuzzle(): void {
   // avoid giving the same puzzle twice in a row
-  const current = Number(sample.value);
+  const current = rankedIndex;
   let i = Math.floor(Math.random() * PUZZLES.length);
   if (i === current) i = (i + 1) % PUZZLES.length;
   loadPuzzle(i);
@@ -562,7 +634,7 @@ stopBtn.onclick = () => {
   cancelSearch();
   statusEl.textContent = 'Stopped.';
 };
-$('reset').onclick = () => loadPuzzle(Number(sample.value));
+$('reset').onclick = () => loadPuzzle(rankedIndex, practice);
 $('first').onclick = () => goTo(0);
 $('prev').onclick = () => goTo(frame - 1);
 $('next').onclick = () => goTo(frame + 1);
@@ -572,7 +644,7 @@ $('flip').onclick = () => {
   draw();
 };
 document.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLSelectElement || $('promotion').hasAttribute('open')) return;
+  if (dialog.open || e.target instanceof HTMLSelectElement || $('promotion').hasAttribute('open')) return;
   if (e.key === 'ArrowLeft') goTo(frame - 1);
   if (e.key === 'ArrowRight') goTo(frame + 1);
 });
