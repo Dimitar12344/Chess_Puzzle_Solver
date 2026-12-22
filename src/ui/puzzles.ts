@@ -26,11 +26,25 @@ export const PUZZLES: Puzzle[] = [...CLASSICS, ...GENERATED, ...TACTICS].sort(
   (a, b) => difficulty[a.fen] - difficulty[b.fen],
 );
 
-export function tier(puzzle: Puzzle): string {
+// Lower bounds for each half-point. Fixed cutoffs keep ratings stable as puzzles
+// are added. Each existing tier starts at an even number on the ten-point scale.
+const thresholds = [
+  0,   50,  53,  56,       // Beginner
+  100, 139, 142, 144,      // Easy
+  150, 214, 219, 230,      // Intermediate
+  250, 260, 265, 278,      // Advanced
+  350, 393, 406, 415, 428, // Expert
+];
+const tiers = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'];
+
+export function rating(puzzle: Puzzle): number {
   const score = difficulty[puzzle.fen];
-  if (score < 100) return 'Beginner';
-  if (score < 150) return 'Easy';
-  if (score < 250) return 'Intermediate';
-  if (score < 350) return 'Advanced';
-  return 'Expert';
+  for (let i = thresholds.length - 1; i > 0; i--) {
+    if (score >= thresholds[i]) return i / 2;
+  }
+  return 0;
+}
+
+export function tier(puzzle: Puzzle): string {
+  return tiers[Math.min(Math.floor(rating(puzzle) / 2), tiers.length - 1)];
 }

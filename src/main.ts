@@ -6,7 +6,7 @@ import { WIN_MARGIN, formatScore, materialBalance, type BestResult } from './sol
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
-import { PUZZLES, tier } from './ui/puzzles';
+import { PUZZLES, rating, tier } from './ui/puzzles';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -55,7 +55,7 @@ for (const [i, p] of PUZZLES.entries()) {
   }
   const n = (counts.get(key) ?? 0) + 1;
   counts.set(key, n);
-  g.append(new Option(`#${i + 1} · ${groupName(p)} · ${p.name}`, String(i)));
+  g.append(new Option(`#${i + 1} · ${rating(p)}/10 · ${groupName(p)} · ${p.name}`, String(i)));
 }
 for (const [key, g] of groups) g.label = `${key} (${counts.get(key)})`;
 // Use positions rather than list numbers so progress survives puzzle reordering.
@@ -76,7 +76,9 @@ function renderTrail(index: number): void {
   progress.value = completed.size;
   $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
   $('number').textContent = `Puzzle ${index + 1}`;
-  $('tier').textContent = tier(PUZZLES[index]);
+  const active = PUZZLES[index];
+  $('tier').textContent = `${tier(active)} · ${rating(active)}/10`;
+  $('tier').title = 'Estimated difficulty from 0 (easiest) to 10 (hardest)';
   const first = index - index % stops.length;
   const trail = $('trail');
   trail.replaceChildren();
@@ -88,7 +90,7 @@ function renderTrail(index: number): void {
     const tile = document.createElement('button');
     tile.style.left = x / 4 + '%';
     tile.style.top = y / 4.8 + '%';
-    tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
+    tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${rating(puzzle)}/10 · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
     tile.setAttribute('aria-label', tile.title);
     if (i === index) tile.setAttribute('aria-current', 'step');
     if (done) tile.classList.add('solved');

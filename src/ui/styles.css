@@ -156,8 +156,12 @@ footer { padding: 15px 18px 19px; }
 .progress-row, .actions { display: flex; align-items: center; gap: 8px; }
 .progress-row { justify-content: space-between; }
 #number { color: var(--ink); font-weight: 750; }
-#tier { background: #e7efe8; color: var(--accent); font-size: .76rem; font-weight: 750; padding: 3px 9px; border-radius: 10px; }
+#tier { white-space: nowrap; font-variant-numeric: tabular-nums; background: #e7efe8; color: var(--accent); font-size: .76rem; font-weight: 750; padding: 3px 9px; border-radius: 10px; }
 .progress-row { flex-wrap: wrap; }
+footer { container-type: inline-size; }
+@container (max-width: 345px) {
+  #puzzle-count { width: 100%; font-size: .78rem; }
+}
 #puzzle-count { font-size: .84rem; font-weight: 600; color: var(--accent); }
 #progress { display: block; width: 100%; height: 6px; margin: 9px 0 13px; border: none; background: var(--line); border-radius: 4px; overflow: hidden; accent-color: var(--accent); }
 #progress::-webkit-progress-bar { background: var(--line); }

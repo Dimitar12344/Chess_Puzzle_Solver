@@ -66,6 +66,8 @@ Search optimizations:
 
 ## Puzzles
 
+Each puzzle shows an estimated difficulty in half-point steps. Beginner spans 0–1.5, Easy 2–3.5, Intermediate 4–5.5, Advanced 6–7.5, and Expert 8–10. Fixed thresholds translate engine scores to these levels so adding puzzles does not change existing ratings.
+
 Puzzle 1 starts with a back-rank mate. The path advances through Beginner, Easy, Intermediate, Advanced and Expert. Progress is stored by position in the browser, so a new ranking keeps previous solves. The site opens at the first unsolved position.
 
 Run `npx tsx scripts/rank.ts` after changing the catalog. It estimates difficulty from solution length, legal choices, quiet moves, defensive replies and search effort. The scores are estimates and may differ from individual player experience.
