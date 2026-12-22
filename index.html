@@ -82,12 +82,18 @@
         </div>
         <footer>
           <div class="progress-row">
-            <label for="sample" id="number">Puzzle</label>
             <span id="tier"></span>
             <span id="puzzle-count"></span>
           </div>
           <progress id="progress" aria-label="Puzzles solved"></progress>
-          <select id="sample" aria-label="Choose puzzle"></select>
+          <div class="puzzle-details">
+            <label for="sample">Puzzle</label>
+            <label for="difficulty">Difficulty</label>
+            <label for="puzzle-name">Name</label>
+            <select id="sample" aria-label="Puzzle number" aria-describedby="difficulty puzzle-name"></select>
+            <output id="difficulty" for="sample"></output>
+            <output id="puzzle-name" for="sample"></output>
+          </div>
           <div class="actions">
             <button id="random-puzzle" title="Random puzzle" aria-label="Random puzzle">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3.5M14 9c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>

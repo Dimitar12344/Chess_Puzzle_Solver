@@ -42,22 +42,10 @@ let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
 // Keep the selector and map in the same global difficulty order.
-const groupName = (p: (typeof PUZZLES)[number]) => (p.kind === 'material' ? 'Win material' : `Mate in ${p.mateIn}`);
-const groups = new Map<string, HTMLOptGroupElement>();
-const counts = new Map<string, number>();
-for (const [i, p] of PUZZLES.entries()) {
-  const key = tier(p);
-  let g = groups.get(key);
-  if (!g) {
-    g = document.createElement('optgroup');
-    groups.set(key, g);
-    sample.append(g);
-  }
-  const n = (counts.get(key) ?? 0) + 1;
-  counts.set(key, n);
-  g.append(new Option(`#${i + 1} · ${rating(p)}/10 · ${groupName(p)} · ${p.name}`, String(i)));
+for (const i of PUZZLES.keys()) {
+  sample.append(new Option(`#${i + 1}`, String(i)));
 }
-for (const [key, g] of groups) g.label = `${key} (${counts.get(key)})`;
+
 // Use positions rather than list numbers so progress survives puzzle reordering.
 const storageKey = 'chess-solver:completed';
 const completed = new Set<string>();
@@ -75,10 +63,10 @@ function renderTrail(index: number): void {
   progress.max = PUZZLES.length;
   progress.value = completed.size;
   $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
-  $('number').textContent = `Puzzle ${index + 1}`;
   const active = PUZZLES[index];
-  $('tier').textContent = `${tier(active)} · ${rating(active)}/10`;
-  $('tier').title = 'Estimated difficulty from 0 (easiest) to 10 (hardest)';
+  $('tier').textContent = tier(active);
+  $('difficulty').textContent = `${rating(active)}/10`;
+  $('puzzle-name').textContent = active.name;
   const first = index - index % stops.length;
   const trail = $('trail');
   trail.replaceChildren();
@@ -90,7 +78,7 @@ function renderTrail(index: number): void {
     const tile = document.createElement('button');
     tile.style.left = x / 4 + '%';
     tile.style.top = y / 4.8 + '%';
-    tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${rating(puzzle)}/10 · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
+    tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${rating(puzzle)}/10 · ${puzzle.name}${done ? ' · Solved' : ''}`;
     tile.setAttribute('aria-label', tile.title);
     if (i === index) tile.setAttribute('aria-current', 'step');
     if (done) tile.classList.add('solved');
@@ -539,9 +527,7 @@ function loadPuzzle(i: number): void {
   loadFen(p.fen);
   const side = frames[0].pos.turn === BLACK ? 'Black' : 'White';
   $('side').classList.toggle('black', side === 'Black');
-  statusEl.textContent = materialPuzzle
-    ? `${side} to move and win material.`
-    : `${side} to move and mate in ${p.mateIn}.`;
+  statusEl.textContent = `${side} to move.`;
   startTimer();
 }
 
