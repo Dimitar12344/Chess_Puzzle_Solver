@@ -55,10 +55,47 @@ for (const [i, p] of PUZZLES.entries()) {
   }
   const n = (counts.get(key) ?? 0) + 1;
   counts.set(key, n);
-  g.append(new Option(`#${n} ${p.name}`, String(i)));
+  g.append(new Option(`${key} · ${p.name}`, String(i)));
 }
 for (const [key, g] of groups) g.label = `${key} (${counts.get(key)})`;
-$('puzzle-count').textContent = `${PUZZLES.length} puzzles`;
+// Use positions rather than list numbers so progress survives puzzle reordering.
+const storageKey = 'chess-solver:completed';
+const completed = new Set<string>();
+try {
+  const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+  if (Array.isArray(saved)) {
+    const known = new Set(saved);
+    for (const p of PUZZLES) if (known.has(p.fen)) completed.add(p.fen);
+  }
+} catch { /* Continue in memory when storage is unavailable. */ }
+
+const stops = [[111,420],[192,376],[275,331],[199,284],[119,239],[190,194],[267,149],[197,104]];
+function renderTrail(index: number): void {
+  const progress = $<HTMLProgressElement>('progress');
+  progress.max = PUZZLES.length;
+  progress.value = completed.size;
+  $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
+  $('number').textContent = `Puzzle ${index + 1}`;
+  const first = index - index % stops.length;
+  const trail = $('trail');
+  trail.replaceChildren();
+  for (const [offset, [x, y]] of stops.entries()) {
+    const i = first + offset;
+    const puzzle = PUZZLES[i];
+    if (!puzzle) break;
+    const done = completed.has(puzzle.fen);
+    const tile = document.createElement('button');
+    tile.style.left = x / 4 + '%';
+    tile.style.top = y / 4.8 + '%';
+    tile.title = `Puzzle ${i + 1} · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
+    tile.setAttribute('aria-label', tile.title);
+    if (i === index) tile.setAttribute('aria-current', 'step');
+    if (done) tile.classList.add('solved');
+    tile.textContent = done ? '✓' : String(i + 1);
+    tile.onclick = () => loadPuzzle(i);
+    trail.append(tile);
+  }
+}
 
 // puzzle positions are checked by the tests, so they always load
 function loadFen(fen: string): void {
@@ -475,6 +512,12 @@ function startTimer(): void {
 }
 
 function stopTimer(finished = false): void {
+  if (finished && timerHandle !== null) {
+    const index = Number(sample.value);
+    completed.add(PUZZLES[index].fen);
+    try { localStorage.setItem(storageKey, JSON.stringify([...completed])); } catch { /* Session only. */ }
+    renderTrail(index);
+  }
   if (timerHandle !== null) {
     clearInterval(timerHandle);
     timerHandle = null;
@@ -486,10 +529,12 @@ function stopTimer(finished = false): void {
 function loadPuzzle(i: number): void {
   const p = PUZZLES[i];
   sample.value = String(i);
+  renderTrail(i);
   puzzleMateIn = p.mateIn ?? null;
   materialPuzzle = p.kind === 'material';
   loadFen(p.fen);
   const side = frames[0].pos.turn === BLACK ? 'Black' : 'White';
+  $('side').classList.toggle('black', side === 'Black');
   statusEl.textContent = materialPuzzle
     ? `${side} to move and win material.`
     : `${side} to move and mate in ${p.mateIn}.`;
@@ -513,6 +558,13 @@ $('random-puzzle').onclick = randomPuzzle;
 $('banner-random').onclick = randomPuzzle;
 boardView.onMove = playMove;
 setupCustomize(() => boardView.repaint());
+const settings = $<HTMLDetailsElement>('customize');
+document.addEventListener('pointerdown', e => {
+  if (!settings.contains(e.target as Node)) settings.open = false;
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') settings.open = false;
+});
 solveBtn.onclick = solve;
 stopBtn.onclick = () => {
   cancelSearch();
