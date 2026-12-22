@@ -8,7 +8,7 @@ There are no runtime dependencies. The move generator, the search algorithms and
 
 ## Features
 
-- **107 puzzles**: 62 mate puzzles (mate in 1 to 4) and 45 win-material puzzles, with Next and Random buttons.
+- **160 puzzles**: 115 mate puzzles (mate in 1 to 4) and 45 win-material puzzles, with Next and Random buttons.
 - **Play on the board**: drag a piece, or click it and then a square. Only legal moves are allowed, and the squares a piece can reach are highlighted.
 - **Move checking**: each move turns its square green with a ✓ if it still wins, or red with a ✕ if it doesn't. Mate puzzles require checkmate within the listed number of moves. You can choose any promotion piece.
 - **Computer opponent**: the other side replies to your moves, choosing the defence that lasts longest.
@@ -66,10 +66,10 @@ Search optimizations:
 
 ## Puzzles
 
-- **62 mate puzzles.** Eight are well-known positions, including the finish of Morphy's Opera Game and Philidor's smothered mate. The other 54 come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups. It keeps only the ones the solver proves have exactly one winning first move.
+- **115 mate puzzles.** Eight are well-known positions, including the finish of Morphy's Opera Game and Philidor's smothered mate. The other 107 come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups. It keeps only the ones the solver proves have exactly one winning first move.
 - **45 win-material puzzles** based on `scripts/generate-tactics.ts` with hand adjustments. At the puzzle search depth the best move scores at least two points above the next move.
 
-The test suite replays all 107 solutions and checks the final positions.
+The test suite replays all 160 solutions and checks the final positions.
 
 ## Project layout
 
