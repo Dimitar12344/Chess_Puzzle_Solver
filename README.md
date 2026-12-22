@@ -8,7 +8,7 @@ There are no runtime dependencies. The move generator, the search algorithms and
 
 ## Features
 
-- **400 puzzles**: 344 mate puzzles (mate in 1 to 4) and 56 win-material puzzles, with Next and Random buttons.
+- **552 puzzles**: 344 mate puzzles (mate in 1 to 4) and 208 win-material puzzles, with Next and Random buttons.
 - **Play on the board**: drag a piece, or click it and then a square. Only legal moves are allowed, and the squares a piece can reach are highlighted.
 - **Move checking**: each move turns its square green with a ✓ if it still wins, or red with a ✕ if it doesn't. Mate puzzles require checkmate within the listed number of moves. You can choose any promotion piece.
 - **Computer opponent**: the other side replies to your moves, choosing the defence that lasts longest.
@@ -60,7 +60,7 @@ Search optimizations:
 
 **Tactic search** (`src/solver/tactics.ts`). For positions without a forced mate, Solve falls back to an alpha-beta search with iterative deepening, a capture-only quiescence search so it never stops halfway through an exchange, and a check extension. It reports the best move, the line, and how much material it wins.
 
-**Move checking** (`src/main.ts`). The mate checker counts down the moves left to meet the target. Material puzzles use the same search depth for Solve and move checking. The computer follows the displayed defence as long as the player follows the line. Other moves are checked within a tolerance of 0.8 pawns. The puzzle ends when the player has gained at least two points of material after a reply, or delivers checkmate.
+**Move checking** (`src/main.ts`). The mate checker counts down the moves left to meet the target. Material puzzles use the same search depth for Solve and move checking. The computer follows the displayed defence as long as the player follows the line. Alternative moves must match the best evaluation. A material puzzle requires the verified net gain after the opponent replies, or checkmate.
 
 **Computer opponent** (`src/solver/opponent.ts`). It takes its own quick mate if it has one, otherwise avoids being mated for as long as it can, and otherwise plays the best move by material.
 
@@ -71,9 +71,9 @@ Puzzle 1 starts with a back-rank mate. The path advances through Beginner, Easy,
 Run `npx tsx scripts/rank.ts` after changing the catalog. It estimates difficulty from solution length, legal choices, quiet moves, defensive replies and search effort. The scores are estimates and may differ from individual player experience.
 
 - **344 mate puzzles.** Eight are well-known positions, including the finish of Morphy's Opera Game and Philidor's smothered mate. The other 336 come from `scripts/generate-puzzles.ts`, which builds random positions around common mating setups. It keeps only the ones the solver proves have exactly one winning first move.
-- **56 win-material puzzles** based on `scripts/generate-tactics.ts` with hand adjustments. At the puzzle search depth the best move scores at least two points above the next move.
+- **208 win-material puzzles.** Each solution wins at least two points after the opponent replies. The tests independently check the best guaranteed material balance at every turn through the displayed line (two or four half-moves). Run `npx tsx scripts/check-material.ts` for a deeper audit. It compares every opening move at six half-moves, verifies the continuation, and searches four more half-moves from the final position for delayed losses. These checks are bounded by search depth.
 
-The test suite replays all 400 solutions and checks the final positions.
+The test suite replays all 552 solutions and checks the final positions.
 
 ## Project layout
 

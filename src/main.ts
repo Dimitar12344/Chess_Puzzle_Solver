@@ -125,7 +125,7 @@ function showBanner(pos: Position): void {
   else if (pos.isStalemate()) text = 'Stalemate';
   else if (materialWon()) {
     const gain = materialBalance(pos, frames[0].pos.turn) - materialBalance(frames[0].pos, frames[0].pos.turn);
-    text = `Puzzle solved! +${Math.round(gain / 100)} material`;
+    text = `Puzzle solved! +${gain / 100} material`;
   }
   bannerText.textContent = text;
   banner.hidden = !text;
@@ -239,7 +239,7 @@ function gradeTactic(k: number, done: () => void): void {
       statusEl.textContent = 'Good move. Keep going until the material is won.';
     } else {
       setMark(k, { sq: to, kind: 'bad' });
-      statusEl.textContent = 'That misses the win. Step back and try again.';
+      statusEl.textContent = 'There’s a stronger move. Step back and try again.';
     }
     done();
   }
@@ -265,9 +265,10 @@ function checkMaterialSolved(): void {
 function materialWon(): boolean {
   if (!materialPuzzle || frame < 2 || earlierMistake()) return false;
   const start = frames[0].pos;
+  const target = PUZZLES[Number(sample.value)].target ?? WIN_MARGIN;
   const pos = frames[frame].pos;
   return pos.turn === start.turn && pos.hasLegalMove() && !pos.isInsufficientMaterial()
-    && materialBalance(pos, start.turn) - materialBalance(start, start.turn) >= WIN_MARGIN;
+    && materialBalance(pos, start.turn) - materialBalance(start, start.turn) >= target;
 }
 
 function setMark(k: number, mark: Mark): void {

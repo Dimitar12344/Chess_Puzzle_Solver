@@ -1,3 +1,4 @@
+import { optimalLine } from '../scripts/material-proof';
 import { describe, expect, it } from 'vitest';
 import { parseMove } from '../src/engine/notation';
 import { TACTIC_DEPTH, WIN_MARGIN, gradeTactic, solveTactic, isMateScore, TacticSearch, describeGain, formatScore, materialBalance } from '../src/solver/tactics';
@@ -66,11 +67,13 @@ describe('win-material puzzles', () => {
 });
 
 describe('playable material solutions', () => {
-  it.each(TACTICS)('plays $name to a real gain after the defence ($fen)', ({ fen }) => {
+  it.each(TACTICS)('plays $name to a real gain after the defence ($fen)', ({ fen, target }) => {
     const pos = Position.fromFen(fen);
     const player = pos.turn;
     const start = materialBalance(pos, player);
     const result = solveTactic(fen);
+    expect(result.gain).toBe(target);
+    expect(optimalLine(fen, result.line, result.gain)).toBe(true);
     const key = parseMove(pos, result.best)!;
     expect(gradeTactic(fen, key)).toEqual(result.line.slice(1));
     for (const san of result.line) {

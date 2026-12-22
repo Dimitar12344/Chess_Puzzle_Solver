@@ -8,6 +8,7 @@ export interface Puzzle {
   fen: string;
   mateIn?: number;
   kind?: 'material';
+  target?: number; // verified gain in centipawns after the defence
 }
 
 const CLASSICS: Puzzle[] = [

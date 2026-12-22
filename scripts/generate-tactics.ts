@@ -2,13 +2,14 @@
 // material: the best move nets at least MIN_GAIN, and every other move is at
 // least MARGIN worse. No forced mates (those are in the mate puzzles).
 // Usage: npm run tactics   (writes src/ui/generated-tactics.ts)
+import { verifyMaterial } from './verify-material';
 import { writeFileSync } from 'node:fs';
 import { isCapture } from '../src/engine/constants';
 import { Position } from '../src/engine/position';
 import { solveMate } from '../src/solver/mate';
-import { TACTIC_DEPTH, TacticSearch, isMateScore, materialBalance } from '../src/solver/tactics';
+import { TACTIC_DEPTH, TacticSearch, solveTactic, isMateScore, materialBalance } from '../src/solver/tactics';
 
-const WANT = 45;
+const WANT = 208;
 const MIN_GAIN = 200;
 const MARGIN = 200;
 const MAX_ATTEMPTS = 300_000;
@@ -23,8 +24,8 @@ function rand(): number {
 const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)];
 const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
 
-const WHITE_SETS = ['QR', 'QN', 'QB', 'RN', 'RB', 'RR', 'RNB', 'QRN', 'QRB', 'NB', 'NN', 'RRN', 'QNB'];
-const BLACK_SETS = ['qr', 'qn', 'qb', 'rn', 'rb', 'rr', 'rnb', 'qrn', 'qrb', 'nb', 'qr', 'rr'];
+const WHITE_SETS = ['N', 'B', 'R', 'Q', 'RN', 'RB', 'NB', 'NN'];
+const BLACK_SETS = ['n', 'b', 'r', 'q', 'rn', 'rb', 'nb', 'nn'];
 const ALL = Array.from({ length: 64 }, (_, i) => i);
 
 function randomFen(): string {
@@ -128,9 +129,9 @@ for (let attempt = 0; attempt < MAX_ATTEMPTS && found.length < WANT; attempt++) 
   const name = nameFor(best.move, deep.line);
   if (rand() < 0.35) fen = flipColors(fen);
   const key = fen.split(' ')[0];
-  if (seen.has(key)) continue;
+  if (seen.has(key) || !verifyMaterial(fen)) continue;
   seen.add(key);
-  found.push({ name, fen, gain: Math.round(gain / 100) });
+  found.push({ name, fen, gain: solveTactic(fen).gain });
   console.log(
     `${String(found.length).padStart(3)}  +${Math.round(gain / 100)}  ${deep.best.padEnd(7)} ${name.padEnd(26)} ${fen}  (${((Date.now() - t0) / 1000).toFixed(0)}s)`,
   );
@@ -138,7 +139,7 @@ for (let attempt = 0; attempt < MAX_ATTEMPTS && found.length < WANT; attempt++) 
 
 found.sort((a, b) => a.gain - b.gain);
 const body = found
-  .map((p) => `  { name: ${JSON.stringify(p.name)}, kind: 'material', fen: ${JSON.stringify(p.fen)} },`)
+  .map((p) => `  { name: ${JSON.stringify(p.name)}, kind: 'material', target: ${p.gain}, fen: ${JSON.stringify(p.fen)} },`)
   .join('\n');
 writeFileSync(
   new URL('../src/ui/generated-tactics.ts', import.meta.url),

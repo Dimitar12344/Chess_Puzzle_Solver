@@ -74,7 +74,7 @@ export function verdict(score: number, gain: number): string {
 
 // net material, so a rook-for-queen trade reads as +4 and not "wins a rook"
 export function describeGain(gain: number): string {
-  if (gain >= 70) return `wins material (+${Math.round(gain / 100)})`;
+  if (gain >= 70) return `wins material (+${gain / 100})`;
   if (gain > -70) return 'keeps the balance';
   return 'loses the least material';
 }
@@ -253,7 +253,6 @@ export class TacticSearch {
 }
 
 export const WIN_MARGIN = 200;
-const TACTIC_TOLERANCE = 80;
 
 // Keep the solution, move checker and computer on the same search horizon.
 // Stop the displayed line at the first confirmed gain after a reply.
@@ -288,5 +287,5 @@ export function gradeTactic(fen: string, move: number): string[] | null {
   const best = solveTactic(fen);
   if (best.bestUci === toUci(move)) return best.line.slice(1);
   const { scores } = new TacticSearch().scoreRootMoves(fen, TACTIC_DEPTH, [move], Infinity);
-  return scores[0].score >= best.score - TACTIC_TOLERANCE ? [] : null;
+  return scores[0].score >= best.score ? [] : null;
 }
