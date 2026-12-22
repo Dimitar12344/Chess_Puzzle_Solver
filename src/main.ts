@@ -6,7 +6,7 @@ import { WIN_MARGIN, formatScore, materialBalance, type BestResult } from './sol
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
-import { PUZZLES } from './ui/puzzles';
+import { PUZZLES, tier } from './ui/puzzles';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -41,12 +41,12 @@ let gradeWorker: Worker | null = null;
 let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
-// one group per mate length, plus one for win-material puzzles, numbered within the group
+// Keep the selector and map in the same global difficulty order.
 const groupName = (p: (typeof PUZZLES)[number]) => (p.kind === 'material' ? 'Win material' : `Mate in ${p.mateIn}`);
 const groups = new Map<string, HTMLOptGroupElement>();
 const counts = new Map<string, number>();
 for (const [i, p] of PUZZLES.entries()) {
-  const key = groupName(p);
+  const key = tier(p);
   let g = groups.get(key);
   if (!g) {
     g = document.createElement('optgroup');
@@ -55,7 +55,7 @@ for (const [i, p] of PUZZLES.entries()) {
   }
   const n = (counts.get(key) ?? 0) + 1;
   counts.set(key, n);
-  g.append(new Option(`${key} · ${p.name}`, String(i)));
+  g.append(new Option(`#${i + 1} · ${groupName(p)} · ${p.name}`, String(i)));
 }
 for (const [key, g] of groups) g.label = `${key} (${counts.get(key)})`;
 // Use positions rather than list numbers so progress survives puzzle reordering.
@@ -76,6 +76,7 @@ function renderTrail(index: number): void {
   progress.value = completed.size;
   $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
   $('number').textContent = `Puzzle ${index + 1}`;
+  $('tier').textContent = tier(PUZZLES[index]);
   const first = index - index % stops.length;
   const trail = $('trail');
   trail.replaceChildren();
@@ -87,7 +88,7 @@ function renderTrail(index: number): void {
     const tile = document.createElement('button');
     tile.style.left = x / 4 + '%';
     tile.style.top = y / 4.8 + '%';
-    tile.title = `Puzzle ${i + 1} · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
+    tile.title = `Puzzle ${i + 1} · ${tier(puzzle)} · ${groupName(puzzle)}${done ? ' · Solved' : ''}`;
     tile.setAttribute('aria-label', tile.title);
     if (i === index) tile.setAttribute('aria-current', 'step');
     if (done) tile.classList.add('solved');
@@ -585,5 +586,5 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') goTo(frame + 1);
 });
 
-const firstTwo = PUZZLES.findIndex((p) => p.mateIn === 2);
-loadPuzzle(Math.max(0, firstTwo));
+// Resume at the easiest unfinished puzzle, or start over after completing the ladder.
+loadPuzzle(Math.max(0, PUZZLES.findIndex(p => !completed.has(p.fen))));

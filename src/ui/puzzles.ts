@@ -1,3 +1,4 @@
+import { difficulty } from './difficulty';
 import { GENERATED } from './generated-puzzles';
 import { TACTICS } from './generated-tactics';
 
@@ -20,8 +21,15 @@ const CLASSICS: Puzzle[] = [
   { name: 'King and queen mate', mateIn: 4, fen: '8/8/8/8/6k1/8/4K3/Q7 w - - 0 1' },
 ];
 
-// hand-picked classics first, then generated ones, shortest mates first
-export const PUZZLES: Puzzle[] = [
-  ...[...CLASSICS, ...GENERATED].sort((a, b) => (a.mateIn ?? 0) - (b.mateIn ?? 0)),
-  ...TACTICS,
-];
+export const PUZZLES: Puzzle[] = [...CLASSICS, ...GENERATED, ...TACTICS].sort(
+  (a, b) => difficulty[a.fen] - difficulty[b.fen],
+);
+
+export function tier(puzzle: Puzzle): string {
+  const score = difficulty[puzzle.fen];
+  if (score < 100) return 'Beginner';
+  if (score < 150) return 'Easy';
+  if (score < 250) return 'Intermediate';
+  if (score < 350) return 'Advanced';
+  return 'Expert';
+}
