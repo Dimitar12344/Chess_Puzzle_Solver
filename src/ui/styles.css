@@ -190,7 +190,7 @@ footer { container-type: inline-size; }
 #next-puzzle { flex: 1; box-shadow: 0 3px #1c4934; font-size: 1rem; }
 #next-puzzle:hover { background: #387d5e; }
 #random-puzzle { display: grid; place-items: center; }
-#solve:disabled, #stop:disabled { display: none; }
+#solve:has(+ #stop:enabled), #stop:disabled { display: none; }
 @container (max-width: 335px) {
   .actions { gap: 5px; }
   .actions button { padding-inline: 6px; }
@@ -199,10 +199,8 @@ footer { container-type: inline-size; }
 @container (max-width: 275px) {
   .actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
-#moves, #result { padding: 0 16px 12px; }
-#moves h3, #result h2 { margin-top: 0; }
-.panel:has(#result:not([hidden])) .map { display: none; }
-#result { flex: 1; }
+#moves { padding: 0 16px 12px; }
+#moves h3 { margin-top: 0; }
 @media (max-width: 800px), (orientation: portrait) {
   .panel { min-height: auto; }
   .map { flex: none; height: clamp(330px, 105vw, 560px); order: 1; }
@@ -234,16 +232,6 @@ h3 { margin: 14px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-sp
 .line .num { color: var(--muted); font-size: 0.85rem; margin-left: 4px; }
 .line .mv { padding: 3px 8px; font-weight: 600; }
 .line .mv.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-
-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
-th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
-#variations tbody { display: block; max-height: 220px; overflow-y: auto; }
-#variations thead, #variations tbody tr { display: table; width: 100%; table-layout: fixed; }
-
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 12px; margin: 14px 0 0; font-size: 0.85rem; }
-.stats dt { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; grid-row: 1; }
-.stats dd { margin: 0; font-variant-numeric: tabular-nums; grid-row: 2; }
 
 .board-wrap { position: relative; }
 .board { touch-action: none; }

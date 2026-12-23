@@ -66,18 +66,6 @@
           <button id="reset" class="small">Reset to puzzle</button>
         </div>
 
-        <div id="result" hidden>
-          <h2 id="headline"></h2>
-          <div id="cook" class="warn" hidden></div>
-          <div id="defences">
-            <h3>Every defence to the key move</h3>
-            <table id="variations">
-              <thead><tr><th>Defence</th><th>Reply</th><th>Mate in</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <dl id="stats" class="stats"></dl>
-        </div>
         <div class="map">
           <nav id="trail" aria-label="Puzzle path"></nav>
         </div>
@@ -101,7 +89,7 @@
             </button>
             <button id="next-puzzle" class="primary">Next puzzle <span aria-hidden="true">→</span></button>
             <button id="hint" title="Highlight the piece to move">Hint</button>
-            <button id="solve">Solution</button>
+            <button id="solve" title="Play the next solution move">Solution</button>
             <button id="stop" disabled>Stop</button>
           </div>
           <button id="generate" aria-haspopup="dialog">

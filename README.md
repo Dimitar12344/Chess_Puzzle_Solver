@@ -1,6 +1,6 @@
 # Chess Puzzle Solver
 
-A chess puzzle site with its own engine, written from scratch in TypeScript. You play through mate and win-material puzzles against a computer opponent, and it checks every move you make. The solver can also show the full answer to any puzzle.
+A chess puzzle site with its own engine, written from scratch in TypeScript. You play through mate and win-material puzzles against a computer opponent, and it checks every move you make. The solver can also play the next solution move for you.
 
 **Live site: https://dimitar12344.github.io/Chess_Puzzle_Solver/**
 
@@ -24,7 +24,7 @@ Run `npm run validate` to write `stockfish.json` or [download the latest deploym
 - **Play on the board**: drag a piece, or click it and then a square. Only legal moves are allowed, and the squares a piece can reach are highlighted.
 - **Move checking**: each move turns its square green with a ✓ if it still wins, or red with a ✕ if it doesn't. Mate puzzles require checkmate within the listed number of moves. You can choose any promotion piece.
 - **Computer opponent**: the other side replies to your moves, choosing the defence that lasts longest.
-- **Solver**: Solve works on the puzzle or on any position you reach by playing moves. It gives the key move, the full line and every defence with its refutation. It also warns when a puzzle has more than one solution. For positions with no forced mate, it gives the best move and how much material it wins.
+- **Hint and Solution**: Hint highlights the piece to move. Solution plays one move on the board. With automatic replies enabled, the opponent responds as usual. Press Solution again for the next move. Reset the puzzle to try for unassisted completion credit.
 - **Board themes**: 6 board colors and 4 piece sets (Classic, Newspaper, Ivory, Letters), saved in the browser.
 - **Timer**: the clock starts when you load or reset a puzzle and stops when you solve it or reveal the solution.
 - **Background search**: searches run in a Web Worker, so the page stays responsive. They show progress and can be stopped at any time.
@@ -70,9 +70,9 @@ Search optimizations:
 - trying defender moves that refuted something nearby first
 - a transposition table that remembers both "mates in ≤ k" and "doesn't mate in ≤ k"
 
-**Tactic search** (`src/solver/tactics.ts`). For positions without a forced mate, Solve falls back to an alpha-beta search with iterative deepening, a capture-only quiescence search so it never stops halfway through an exchange, and a check extension. It reports the best move, the line, and how much material it wins.
+**Tactic search** (`src/solver/tactics.ts`). For positions without a forced mate, Solve falls back to an alpha-beta search with iterative deepening, a capture-only quiescence search so it never stops halfway through an exchange, and a check extension. Solution plays the best move found.
 
-**Move checking** (`src/main.ts`). The mate checker counts down the moves left to meet the target. Material puzzles use the same search depth for Solve and move checking. The computer follows the displayed defence as long as the player follows the line. Alternative moves must match the best evaluation. A material puzzle requires the verified net gain after the opponent replies, or checkmate.
+**Move checking** (`src/main.ts`). The mate checker counts down the moves left to meet the target. Material puzzles use the same search depth for Solve and move checking. The computer follows the calculated defence as long as the player follows the line. Alternative moves must match the best evaluation. A material puzzle requires the verified net gain after the opponent replies, or checkmate.
 
 **Computer opponent** (`src/solver/opponent.ts`). It takes its own quick mate if it has one, otherwise avoids being mated for as long as it can, and otherwise plays the best move by material.
 

@@ -1,8 +1,7 @@
 import { BLACK, moveFrom, moveTo, squareName } from './engine/constants';
 import { parseMove, toSan } from './engine/notation';
 import { Position } from './engine/position';
-import type { MateResult } from './solver/mate';
-import { WIN_MARGIN, formatScore, materialBalance, type BestResult } from './solver/tactics';
+import { WIN_MARGIN, materialBalance } from './solver/tactics';
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { setupCustomize } from './ui/customize';
@@ -16,7 +15,6 @@ const solveBtn = $<HTMLButtonElement>('solve');
 const hintBtn = $<HTMLButtonElement>('hint');
 const stopBtn = $<HTMLButtonElement>('stop');
 const statusEl = $('status');
-const resultEl = $('result');
 const banner = $('banner');
 const bannerText = $('banner-text');
 
@@ -102,7 +100,6 @@ function loadFen(fen: string): void {
   cancelSearch();
   frames = [{ pos }];
   frame = 0;
-  resultEl.hidden = true;
   renderLine();
   draw();
 }
@@ -111,7 +108,7 @@ function draw(): void {
   const f = frames[frame];
   boardView.render(f.pos, f.last, f.mark);
   showBanner(f.pos);
-  updateHintButton();
+  updateSolverButtons();
   document.querySelectorAll('#line .mv').forEach((el, i) => {
     el.classList.toggle('active', i + 1 === frame);
   });
@@ -153,7 +150,6 @@ function addMove(move: number): void {
 // you play the side to move in the puzzle; the computer plays the other side
 function playMove(move: number): void {
   cancelReply();
-  resultEl.hidden = true;
   const playerSide = frames[0].pos.turn;
   const byPlayer = frames[frame].pos.turn === playerSide;
   addMove(move);
@@ -323,7 +319,7 @@ function setThinking(on: boolean, text = 'Computer is thinking…'): void {
   const el = $('thinking');
   el.textContent = text;
   el.hidden = !on;
-  updateHintButton();
+  updateSolverButtons();
 }
 
 function makeWorker(): Worker {
@@ -335,19 +331,6 @@ function makeWorker(): Worker {
     statusEl.textContent = `Error: ${e.data.message}`;
   });
   return task;
-}
-
-function buildFrames(line: string[]): void {
-  const pos = frames[frame].pos.clone();
-  frames.length = frame + 1;
-  if (materialPuzzle && frames[frame].pos.turn === frames[0].pos.turn) frames[frame].continuation = line;
-  for (const text of line) {
-    const m = parseMove(pos, text);
-    if (m === null) break;
-    const san = toSan(pos, m);
-    pos.makeMove(m);
-    frames.push({ pos: pos.clone(), last: { from: moveFrom(m), to: moveTo(m) }, san });
-  }
 }
 
 function renderLine(): void {
@@ -374,84 +357,8 @@ function renderLine(): void {
   $('moves').hidden = frames.length < 2;
 }
 
-function showResult(r: MateResult): void {
-  const headline = $('headline');
-  const cook = $('cook');
-  const tbody = $('variations').querySelector('tbody')!;
-  const stats = $('stats');
-
-  stats.innerHTML = '';
-  for (const [k, v] of [
-    ['Nodes', r.nodes.toLocaleString()],
-    ['TT hits', r.ttHits.toLocaleString()],
-    ['Speed', `${Math.round(r.nodes / Math.max(r.elapsedMs / 1000, 1e-3)).toLocaleString()} n/s`],
-  ]) {
-    stats.append(Object.assign(document.createElement('dt'), { textContent: k }));
-    stats.append(Object.assign(document.createElement('dd'), { textContent: v }));
-  }
-
-  tbody.replaceChildren();
-  cook.hidden = true;
-
-  if (r.status !== 'mate') {
-    const msg = {
-      none: `No forced mate within ${r.searchedDepth} moves.`,
-      timeout: `Time limit reached. No mate found up to mate in ${r.searchedDepth}.`,
-      'game-over': 'The game is already over in this position.',
-    }[r.status];
-    statusEl.textContent = msg;
-    resultEl.hidden = true;
-    return;
-  }
-
-  resultEl.hidden = false;
-  $('defences').hidden = false;
-  statusEl.textContent = `Step through the solution or reset to try again.`;
-  headline.textContent = `Mate in ${r.mateIn}: ${r.keys[0]}`;
-  if (r.keys.length > 1) {
-    cook.hidden = false;
-    cook.textContent = `Cooked: ${r.keys.length} key moves work (${r.keys.join(', ')}).`;
-  }
-
-  buildFrames(r.line);
-  renderLine();
-
-  for (const v of r.variations) {
-    const tr = document.createElement('tr');
-    for (const text of [v.defence, v.line.join(' '), String(v.mateIn)]) {
-      tr.append(Object.assign(document.createElement('td'), { textContent: text }));
-    }
-    tbody.append(tr);
-  }
-  draw();
-}
-
-function showBest(r: BestResult): void {
-  if (r.status === 'game-over') {
-    statusEl.textContent = 'The game is already over in this position.';
-    return;
-  }
-  resultEl.hidden = false;
-  $('headline').textContent = `Best move: ${r.best} (${r.verdict})`;
-  $('cook').hidden = true;
-  $('defences').hidden = true;
-  const stats = $('stats');
-  stats.innerHTML = '';
-  for (const [k, v] of [
-    ['Eval', formatScore(r.score)],
-    ['Depth', String(r.depth)],
-    ['Nodes', r.nodes.toLocaleString()],
-  ]) {
-    stats.append(Object.assign(document.createElement('dt'), { textContent: k }));
-    stats.append(Object.assign(document.createElement('dd'), { textContent: v }));
-  }
-  statusEl.textContent = 'Step through the line or play your own moves on the board.';
-  buildFrames(r.line);
-  renderLine();
-  draw();
-}
-
-function updateHintButton(): void {
+function updateSolverButtons(): void {
+  solveBtn.disabled = boardView.locked || !banner.hidden;
   hintBtn.disabled = boardView.locked || !banner.hidden || frames[frame]?.pos.turn !== frames[0]?.pos.turn;
 }
 
@@ -469,25 +376,36 @@ function showHint(san?: string): void {
 function cancelSearch(): void {
   worker?.terminate();
   worker = null;
-  solveBtn.disabled = false;
   stopBtn.disabled = true;
   boardView.locked = false;
-  updateHintButton();
+  updateSolverButtons();
 }
 
 function solve(hintOnly = false): void {
-  if (hintOnly && frames[frame].continuation?.length) {
-    showHint(frames[frame].continuation![0]);
-    return;
+  if (boardView.locked || !banner.hidden) return;
+  const current = frames[frame];
+
+  function applyMove(san?: string): void {
+    if (hintOnly) return showHint(san);
+    const move = san ? parseMove(current.pos, san) : null;
+    if (move === null) {
+      statusEl.textContent = 'No solution move available.';
+      return;
+    }
+    // A demonstrated move should not earn puzzle completion credit.
+    stopTimer();
+    statusEl.textContent = 'Computer played ' + san + '.';
+    playMove(move);
   }
+
+  if (current.continuation?.length) return applyMove(current.continuation[0]);
   cancelReply();
   const fen = frames[frame].pos.toFen();
   const task = makeWorker();
   worker = task;
-  solveBtn.disabled = true;
   stopBtn.disabled = false;
   boardView.locked = true;
-  updateHintButton();
+  updateSolverButtons();
   statusEl.textContent = hintOnly ? 'Finding a hint.' : 'Searching.';
   task.onmessage = (e: MessageEvent<WorkerMessage>) => {
     if (task !== worker) return;
@@ -496,22 +414,18 @@ function solve(hintOnly = false): void {
       if (hintOnly) return;
       statusEl.textContent = `Trying mate in ${msg.progress.depth}.`;
     } else if (msg.type === 'result') {
-      if (hintOnly) {
-        cancelSearch();
-        return showHint(msg.result.keys[0]);
-      }
-      if (msg.result.status === 'none' || msg.result.status === 'timeout') {
+      if (!hintOnly && (msg.result.status === 'none' || msg.result.status === 'timeout')) {
         task.postMessage({ type: 'best', fen, material: false } satisfies WorkerRequest);
         return;
       }
       cancelSearch();
-      if (msg.result.status === 'mate') stopTimer();
-      showResult(msg.result);
+      applyMove(msg.result.keys[0]);
     } else if (msg.type === 'best') {
       cancelSearch();
-      if (hintOnly) return showHint(msg.result.best);
-      if (msg.result.status === 'ok') stopTimer();
-      showBest(msg.result);
+      if (!hintOnly && materialPuzzle && current.pos.turn === frames[0].pos.turn && msg.result.status === 'ok') {
+        current.continuation = msg.result.line;
+      }
+      applyMove(msg.result.best);
     }
   };
   const req: WorkerRequest = materialPuzzle
