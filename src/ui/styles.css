@@ -331,6 +331,12 @@ button.small { padding: 4px 10px; font-size: 0.85rem; margin-top: 8px; align-sel
 .count { font-size: 0.8rem; color: var(--muted); }
 
 /* move feedback: light green or red square with a badge in the top-left corner */
+.sq.hint {
+  background: #7de2ef;
+  outline: 4px solid #05718a;
+  outline-offset: -4px;
+  box-shadow: none;
+}
 .sq.good, .sq.bad { box-shadow: none; }
 .sq.good { background-color: #b9e4b0 !important; }
 .sq.bad { background-color: #f4b6b1 !important; }

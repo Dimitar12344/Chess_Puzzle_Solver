@@ -39,6 +39,7 @@ export class BoardView {
   private pos: Position | null = null;
   private last?: Highlight;
   private mark?: Mark;
+  private hint = -1;
   private selected = -1;
   private targets: number[] = [];
   private drag: Drag | null = null;
@@ -52,9 +53,17 @@ export class BoardView {
 
   render(pos: Position, last?: Highlight, mark?: Mark): void {
     this.endDrag();
+    if (pos !== this.pos) this.hint = -1;
     this.pos = pos;
     this.last = last;
     this.mark = mark;
+    this.selected = -1;
+    this.targets = [];
+    this.paint();
+  }
+
+  showHint(from: number): void {
+    this.hint = from;
     this.selected = -1;
     this.targets = [];
     this.paint();
@@ -81,6 +90,7 @@ export class BoardView {
         cell.className = `sq ${(file + rank) % 2 ? 'light' : 'dark'}`;
         cell.dataset.sq = String(sq);
         if (this.last && (sq === this.last.from || sq === this.last.to)) cell.classList.add('last');
+        if (sq === this.hint) cell.classList.add('hint');
         if (sq === checkSq) cell.classList.add('check');
         if (this.mark?.sq === sq) {
           cell.classList.add(this.mark.kind);

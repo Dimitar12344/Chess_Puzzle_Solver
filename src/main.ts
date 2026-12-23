@@ -1,4 +1,4 @@
-import { BLACK, moveFrom, moveTo } from './engine/constants';
+import { BLACK, moveFrom, moveTo, squareName } from './engine/constants';
 import { parseMove, toSan } from './engine/notation';
 import { Position } from './engine/position';
 import type { MateResult } from './solver/mate';
@@ -13,6 +13,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const boardView = new BoardView($('board'));
 const sample = $<HTMLSelectElement>('sample');
 const solveBtn = $<HTMLButtonElement>('solve');
+const hintBtn = $<HTMLButtonElement>('hint');
 const stopBtn = $<HTMLButtonElement>('stop');
 const statusEl = $('status');
 const resultEl = $('result');
@@ -110,6 +111,7 @@ function draw(): void {
   const f = frames[frame];
   boardView.render(f.pos, f.last, f.mark);
   showBanner(f.pos);
+  updateHintButton();
   document.querySelectorAll('#line .mv').forEach((el, i) => {
     el.classList.toggle('active', i + 1 === frame);
   });
@@ -321,6 +323,7 @@ function setThinking(on: boolean, text = 'Computer is thinking…'): void {
   const el = $('thinking');
   el.textContent = text;
   el.hidden = !on;
+  updateHintButton();
 }
 
 function makeWorker(): Worker {
@@ -448,15 +451,35 @@ function showBest(r: BestResult): void {
   draw();
 }
 
+function updateHintButton(): void {
+  hintBtn.disabled = boardView.locked || !banner.hidden || frames[frame]?.pos.turn !== frames[0]?.pos.turn;
+}
+
+function showHint(san?: string): void {
+  const move = san ? parseMove(frames[frame].pos, san) : null;
+  if (move === null) {
+    statusEl.textContent = 'No hint available for this position.';
+    return;
+  }
+  const from = moveFrom(move);
+  boardView.showHint(from);
+  statusEl.textContent = `Try the piece on ${squareName(from)}.`;
+}
+
 function cancelSearch(): void {
   worker?.terminate();
   worker = null;
   solveBtn.disabled = false;
   stopBtn.disabled = true;
   boardView.locked = false;
+  updateHintButton();
 }
 
-function solve(): void {
+function solve(hintOnly = false): void {
+  if (hintOnly && frames[frame].continuation?.length) {
+    showHint(frames[frame].continuation![0]);
+    return;
+  }
   cancelReply();
   const fen = frames[frame].pos.toFen();
   const task = makeWorker();
@@ -464,13 +487,19 @@ function solve(): void {
   solveBtn.disabled = true;
   stopBtn.disabled = false;
   boardView.locked = true;
-  statusEl.textContent = 'Searching.';
+  updateHintButton();
+  statusEl.textContent = hintOnly ? 'Finding a hint.' : 'Searching.';
   task.onmessage = (e: MessageEvent<WorkerMessage>) => {
     if (task !== worker) return;
     const msg = e.data;
     if (msg.type === 'progress') {
+      if (hintOnly) return;
       statusEl.textContent = `Trying mate in ${msg.progress.depth}.`;
     } else if (msg.type === 'result') {
+      if (hintOnly) {
+        cancelSearch();
+        return showHint(msg.result.keys[0]);
+      }
       if (msg.result.status === 'none' || msg.result.status === 'timeout') {
         task.postMessage({ type: 'best', fen, material: false } satisfies WorkerRequest);
         return;
@@ -480,6 +509,7 @@ function solve(): void {
       showResult(msg.result);
     } else if (msg.type === 'best') {
       cancelSearch();
+      if (hintOnly) return showHint(msg.result.best);
       if (msg.result.status === 'ok') stopTimer();
       showBest(msg.result);
     }
@@ -629,16 +659,15 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') settings.open = false;
 });
-solveBtn.onclick = solve;
+solveBtn.onclick = () => solve();
 stopBtn.onclick = () => {
   cancelSearch();
   statusEl.textContent = 'Stopped.';
 };
 $('reset').onclick = () => loadPuzzle(rankedIndex, practice);
-$('first').onclick = () => goTo(0);
+hintBtn.onclick = () => solve(true);
 $('prev').onclick = () => goTo(frame - 1);
 $('next').onclick = () => goTo(frame + 1);
-$('last').onclick = () => goTo(frames.length - 1);
 $('flip').onclick = () => {
   boardView.flipped = !boardView.flipped;
   draw();
