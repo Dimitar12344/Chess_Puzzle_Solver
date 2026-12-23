@@ -191,6 +191,14 @@ footer { container-type: inline-size; }
 #next-puzzle:hover { background: #387d5e; }
 #random-puzzle { display: grid; place-items: center; }
 #solve:disabled, #stop:disabled { display: none; }
+@container (max-width: 335px) {
+  .actions { gap: 5px; }
+  .actions button { padding-inline: 6px; }
+  #next-puzzle span { display: none; }
+}
+@container (max-width: 275px) {
+  .actions { display: grid; grid-template-columns: 1fr 1fr; }
+}
 #moves, #result { padding: 0 16px 12px; }
 #moves h3, #result h2 { margin-top: 0; }
 .panel:has(#result:not([hidden])) .map { display: none; }
