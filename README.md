@@ -103,3 +103,15 @@ tests/          vitest suites
 ## Limitations
 
 The tactic search only counts material, so it is good at forks and combinations but weak at positional chess. Long mates (6+) in open positions can take too long. Proof-number search would be the natural next step. Repetitions and the 50-move rule are ignored during the search, which is normal for composed problems.
+
+## PostgreSQL setup
+
+The website still uses local storage. The private `chess` schema stores ranked puzzles, attempts and completions. Browser roles have no access. The schema references Supabase Auth user IDs and contains no passwords.
+
+Run `npm ci` and `npm run db:prepare` to generate SQL from the ranked catalog. The Database check workflow also publishes both scripts as a tested artifact.
+
+- For a new Supabase project, run `supabase/setup.sql` once in the SQL editor. It creates and populates the schema in one transaction.
+- If applying the migration separately, run only `supabase/seed.sql` afterwards. Use that same seed script for catalog updates. It preserves puzzle IDs by FEN and removes retired positions from the ladder without deleting their history.
+- Verify with `select count(*) from chess.puzzles where ladder_number is not null;` and compare against the generated count.
+
+The database check runs in a disposable PostgreSQL instance with stand-ins for Supabase roles and the user table. Keep credentials out of the frontend and repository.

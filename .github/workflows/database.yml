@@ -1,0 +1,45 @@
+name: Database check
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:prepare
+      - name: Test setup and repeat import in disposable PostgreSQL
+        run: |
+          psql -X -v ON_ERROR_STOP=1 \
+            -c 'create schema auth; create table auth.users(id uuid primary key); create role anon; create role authenticated;' \
+            -f supabase/setup.sql \
+            -c 'create temp table original as select * from chess.puzzles; update chess.puzzles set ladder_number=null;' \
+            -f supabase/seed.sql -f supabase/tests/check.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chess-database
+          path: |
+            supabase/setup.sql
+            supabase/seed.sql

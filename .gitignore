@@ -3,3 +3,11 @@ dist
 *.log
 /public/engine/
 /stockfish.json
+
+.env
+.env.*
+!.env.example
+/supabase/.temp/
+/supabase/.branches/
+/supabase/seed.sql
+/supabase/setup.sql
