@@ -1,4 +1,4 @@
-import { BLACK, EMPTY, WHITE, movePromotion, pieceColor, pieceType, square } from '../engine/constants';
+import { BLACK, EMPTY, WHITE, fileOf, rankOf, movePromotion, pieceColor, pieceType, square } from '../engine/constants';
 import { Position } from '../engine/position';
 import { findMove, targetsFrom } from './interaction';
 
@@ -44,7 +44,16 @@ export class BoardView {
   private targets: number[] = [];
   private drag: Drag | null = null;
 
+  private annotations: Highlight[] = [];
+  private drawing: { id: number; from: number; to: number } | null = null;
+  private overlay?: SVGSVGElement;
+
   constructor(private readonly root: HTMLElement) {
+    root.addEventListener('contextmenu', e => e.preventDefault());
+    root.addEventListener('lostpointercapture', e => {
+      if (this.drawing?.id === e.pointerId) this.cancelDrawing();
+    });
+    window.addEventListener('blur', () => this.cancelDrawing());
     root.addEventListener('pointerdown', (e) => this.pointerDown(e));
     window.addEventListener('pointermove', (e) => this.pointerMove(e));
     window.addEventListener('pointerup', (e) => this.pointerUp(e));
@@ -53,7 +62,11 @@ export class BoardView {
 
   render(pos: Position, last?: Highlight, mark?: Mark): void {
     this.endDrag();
-    if (pos !== this.pos) this.hint = -1;
+    if (pos !== this.pos) {
+      this.hint = -1;
+      this.annotations = [];
+      this.drawing = null;
+    }
     this.pos = pos;
     this.last = last;
     this.mark = mark;
@@ -119,7 +132,54 @@ export class BoardView {
       }
     }
     this.root.replaceChildren(frag);
+    this.paintAnnotations();
     this.root.setAttribute('aria-label', `Chess board, ${pos.turn === BLACK ? 'black' : 'white'} to move`);
+  }
+
+  private cancelDrawing(): void {
+    if (!this.drawing) return;
+    this.drawing = null;
+    this.paintAnnotations();
+  }
+
+  private paintAnnotations(): void {
+    this.overlay?.remove();
+    this.overlay = undefined;
+    const preview = this.drawing;
+    const marks = [...this.annotations];
+    if (preview && preview.to >= 0) marks.push(preview);
+    if (!marks.length) return;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const layer = document.createElementNS(ns, 'svg');
+    layer.setAttribute('viewBox', '0 0 800 800');
+    layer.setAttribute('class', 'annotations');
+    layer.setAttribute('aria-hidden', 'true');
+    const center = (sq: number) => [
+      50 + 100 * (this.flipped ? 7 - fileOf(sq) : fileOf(sq)),
+      50 + 100 * (this.flipped ? rankOf(sq) : 7 - rankOf(sq)),
+    ];
+    for (const mark of marks) {
+      const [x, y] = center(mark.from);
+      if (mark.from === mark.to) {
+        const rect = document.createElementNS(ns, 'rect');
+        rect.setAttribute('x', String(x - 48));
+        rect.setAttribute('y', String(y - 48));
+        rect.setAttribute('width', '96');
+        rect.setAttribute('height', '96');
+        layer.prepend(rect);
+      } else {
+        const [tx, ty] = center(mark.to);
+        const angle = Math.atan2(ty - y, tx - x) * 180 / Math.PI;
+        const length = Math.hypot(tx - x, ty - y);
+        const arrow = document.createElementNS(ns, 'path');
+        arrow.setAttribute('transform', `translate(${x} ${y}) rotate(${angle})`);
+        arrow.setAttribute('d', `M 0 -8 H ${length - 40} v -14 L ${length} 0 l -40 22 v -14 H 0 a 8 8 0 0 1 0 -16 Z`);
+        layer.append(arrow);
+      }
+    }
+    this.overlay = layer;
+    this.root.append(layer);
   }
 
   private squareAt(x: number, y: number): number {
@@ -133,9 +193,21 @@ export class BoardView {
   }
 
   private pointerDown(e: PointerEvent): void {
-    if (!this.pos || !this.onMove || this.locked || e.button > 0) return;
+    if (!this.pos || this.drag || this.drawing) return;
     const sq = this.squareAt(e.clientX, e.clientY);
     if (sq < 0) return;
+
+    if (e.button === 2) {
+      e.preventDefault();
+      this.root.setPointerCapture(e.pointerId);
+      this.drawing = { id: e.pointerId, from: sq, to: sq };
+      this.paintAnnotations();
+      return;
+    }
+    if (e.button !== 0) return;
+    this.annotations = [];
+    this.paintAnnotations();
+    if (!this.onMove || this.locked) return;
 
     // second click of click-to-move
     if (this.selected !== -1 && this.targets.includes(sq)) {
@@ -164,10 +236,29 @@ export class BoardView {
   }
 
   private pointerMove(e: PointerEvent): void {
+    if (this.drawing?.id === e.pointerId) {
+      const to = this.squareAt(e.clientX, e.clientY);
+      if (to !== this.drawing.to) {
+        this.drawing.to = to;
+        this.paintAnnotations();
+      }
+    }
     if (this.drag) this.moveGhost(e);
   }
 
   private pointerUp(e: PointerEvent): void {
+    if (this.drawing?.id === e.pointerId) {
+      const { from } = this.drawing;
+      this.drawing = null;
+      const to = this.squareAt(e.clientX, e.clientY);
+      if (to >= 0) {
+        const index = this.annotations.findIndex(mark => mark.from === from && mark.to === to);
+        if (index < 0) this.annotations.push({ from, to });
+        else this.annotations.splice(index, 1);
+      }
+      this.paintAnnotations();
+      return;
+    }
     if (!this.drag) return;
     const from = this.drag.from;
     this.endDrag();

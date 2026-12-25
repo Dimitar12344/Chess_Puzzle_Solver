@@ -27,6 +27,38 @@ async function smoke() {
     } } })).sessionId;
     await request(session + '/url', { url: 'http://127.0.0.1:4173/' });
     const run = (script, ...args) => request(session + '/execute/sync', { script, args });
+    await request(session + '/window/rect', { width: 1280, height: 850 });
+    const point = async sq => run(`
+      const r = document.querySelector('#board [data-sq="' + arguments[0] + '"]').getBoundingClientRect();
+      return { type: 'pointerMove', x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), duration: 40 };
+    `, sq);
+    async function draw(from, to = from, button = 2) {
+      await request(session + '/actions', { actions: [{
+        type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' },
+        actions: [await point(from), { type: 'pointerDown', button }, await point(to), { type: 'pointerUp', button }],
+      }] });
+    }
+    async function checkMarks(squares, arrows) {
+      const counts = await run(`return ['rect','path'].map(tag => document.querySelectorAll('#board .annotations ' + tag).length)`);
+      if (counts[0] !== squares || counts[1] !== arrows) throw Error('Unexpected annotations ' + counts);
+    }
+    await draw(0);
+    await draw(0, 51);
+    await checkMarks(1, 1);
+    await run("document.querySelector('#flip').click()");
+    if (await run("return document.querySelector('#board .annotations rect').getAttribute('x')") !== '702')
+      throw Error('Highlight did not flip with a1');
+    await draw(0, 51);
+    await checkMarks(1, 0);
+    await draw(0);
+    await checkMarks(0, 0);
+    await draw(0, 112);
+    await draw(34, 34, 0);
+    await checkMarks(0, 0);
+    await draw(34);
+    await run("document.querySelector('#flip').click(); document.querySelector('#reset').click()");
+    await checkMarks(0, 0);
+    console.log('Board annotations passed in Chrome');
     for (const mode of ['short', 'long', 'material']) {
       await run(`
         document.querySelector('#generate').click();
