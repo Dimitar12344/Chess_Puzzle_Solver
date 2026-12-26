@@ -73,8 +73,28 @@ async function smoke() {
       throw Error('Missing ' + selector);
     }
     await verifyStreak(0);
-    await draw(0, 112, 0); // Ra8#
+    await draw(0, 0, 0);
+    await draw(112, 112, 0); // click-to-move Ra8#
     await verifyStreak(1);
+    const motion = await run(`
+      document.querySelector('#prev').click();
+      const sprite = document.querySelector('#board .travelling');
+      const slide = sprite?.getAnimations()[0];
+      if (!slide) return false;
+      slide.pause();
+      slide.currentTime = slide.effect.getTiming().duration / 2;
+      const rect = sprite.getBoundingClientRect();
+      const board = document.querySelector('#board').getBoundingClientRect();
+      const y = (rect.y + rect.height / 2 - board.y) / board.height;
+      document.querySelector('#next').click();
+      return y > 1/16 && y < 15/16 && document.querySelectorAll('#board .travelling').length === 1;
+    `);
+    if (!motion) throw Error('Missing or interrupted replay animation');
+    await wait(400);
+    if (!(await run(`return !document.querySelector('#board .travelling') &&
+      getComputedStyle(document.querySelector('#board [data-sq="112"] .pc')).opacity === '1'`)))
+      throw Error('Piece did not settle');
+    console.log('Smooth replay, interruption and final piece visibility passed');
     await click('reset');
     await draw(0, 112, 0);
     await verifyStreak(1);

@@ -3,6 +3,7 @@ import { parseMove, toSan } from './engine/notation';
 import { Position } from './engine/position';
 import { WIN_MARGIN, materialBalance } from './solver/tactics';
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
+import type { Travel } from './ui/motion';
 import { BoardView, type Highlight, type Mark } from './ui/board';
 import { dailyDate, dailyLabel } from './ui/daily-date';
 import { setupCustomize } from './ui/customize';
@@ -148,9 +149,9 @@ function loadFen(fen: string): void {
   draw();
 }
 
-function draw(): void {
+function draw(travel?: Travel): void {
   const f = frames[frame];
-  boardView.render(f.pos, f.last, f.mark);
+  boardView.render(f.pos, f.last, f.mark, travel);
   showBanner(f.pos);
   updateSolverButtons();
   document.querySelectorAll('#line .mv').forEach((el, i) => {
@@ -173,12 +174,14 @@ function showBanner(pos: Position): void {
 function goTo(k: number): void {
   if (worker) return;
   cancelReply();
+  const previous = frame;
   frame = Math.max(0, Math.min(frames.length - 1, k));
-  draw();
+  const move = frames[Math.max(previous, frame)].move;
+  draw(move && Math.abs(frame - previous) === 1 ? { move, reverse: frame < previous } : undefined);
 }
 
 // a move played on the board replaces anything after the current move
-function addMove(move: number): void {
+function addMove(move: number, drop?: Travel['drop']): void {
   const pos = frames[frame].pos.clone();
   const san = toSan(pos, move);
   pos.makeMove(move);
@@ -188,15 +191,15 @@ function addMove(move: number): void {
   frames.push({ pos, last: { from: moveFrom(move), to: moveTo(move) }, san, move, continuation });
   frame = frames.length - 1;
   renderLine();
-  draw();
+  draw({ move, drop });
 }
 
 // you play the side to move in the puzzle; the computer plays the other side
-function playMove(move: number): void {
+function playMove(move: number, drop?: Travel['drop']): void {
   cancelReply();
   const playerSide = frames[0].pos.turn;
   const byPlayer = frames[frame].pos.turn === playerSide;
-  addMove(move);
+  addMove(move, drop);
   const pos = frames[frame].pos;
   if (!byPlayer) {
     checkMaterialSolved();
@@ -313,7 +316,7 @@ function setMark(k: number, mark: Mark): void {
   if (!frames[k]) return;
   if (mark.kind === 'bad') recordResult(false);
   frames[k].mark = mark;
-  if (k === frame) draw();
+  if (k === frame) boardView.showMark(mark);
 }
 
 function requestReply(): void {

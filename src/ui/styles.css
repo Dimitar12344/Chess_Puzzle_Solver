@@ -253,6 +253,9 @@ h3 { margin: 14px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-sp
 }
 .annotations rect { fill: #e33434; fill-opacity: .34; stroke: #b52525; stroke-width: 4; stroke-opacity: .8; }
 .annotations path { fill: #ff9926; stroke: #8c430d; stroke-width: 1.6; stroke-linejoin: round; opacity: .87; }
+.sq.in-flight { overflow: visible; }
+.pc.travelling, .pc.fading { position: absolute; pointer-events: none; }
+.pc.travelling { z-index: 3; }
 .pc.movable { cursor: grab; }
 .pc.dragging { opacity: 0.25; }
 .pc.ghost {

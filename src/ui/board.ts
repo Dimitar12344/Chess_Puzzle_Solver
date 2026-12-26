@@ -1,5 +1,6 @@
 import { BLACK, EMPTY, WHITE, fileOf, rankOf, movePromotion, pieceColor, pieceType, square } from '../engine/constants';
 import { Position } from '../engine/position';
+import { prepareMotion, type Travel } from './motion';
 import { findMove, targetsFrom } from './interaction';
 
 // U+FE0E keeps phones and Windows from drawing these as emoji
@@ -33,7 +34,7 @@ interface Drag {
 
 export class BoardView {
   flipped = false;
-  onMove: ((move: number) => void) | null = null;
+  onMove: ((move: number, drop?: Travel['drop']) => void) | null = null;
   locked = false; // true while the computer is thinking
 
   private pos: Position | null = null;
@@ -60,8 +61,9 @@ export class BoardView {
     window.addEventListener('pointercancel', () => this.endDrag());
   }
 
-  render(pos: Position, last?: Highlight, mark?: Mark): void {
+  render(pos: Position, last?: Highlight, mark?: Mark, travel?: Travel): void {
     this.endDrag();
+    const animate = travel && prepareMotion(this.root, travel);
     if (pos !== this.pos) {
       this.hint = -1;
       this.annotations = [];
@@ -73,6 +75,24 @@ export class BoardView {
     this.selected = -1;
     this.targets = [];
     this.paint();
+    animate?.();
+  }
+
+  // Grade replies can arrive while the piece is still moving.
+  showMark(mark: Mark): void {
+    this.mark = mark;
+    const cell = this.root.querySelector<HTMLElement>(`[data-sq="${mark.sq}"]`);
+    if (cell) this.addBadge(cell, mark);
+    else this.paint();
+  }
+
+  private addBadge(cell: HTMLElement, mark: Mark): void {
+    cell.classList.add(mark.kind);
+    const badge = document.createElement('i');
+    badge.className = `badge ${mark.kind}`;
+    badge.textContent = mark.kind === 'good' ? '✓' : '✕';
+    badge.setAttribute('aria-label', mark.kind === 'good' ? 'Correct move' : 'Wrong move');
+    cell.append(badge);
   }
 
   showHint(from: number): void {
@@ -105,14 +125,7 @@ export class BoardView {
         if (this.last && (sq === this.last.from || sq === this.last.to)) cell.classList.add('last');
         if (sq === this.hint) cell.classList.add('hint');
         if (sq === checkSq) cell.classList.add('check');
-        if (this.mark?.sq === sq) {
-          cell.classList.add(this.mark.kind);
-          const badge = document.createElement('i');
-          badge.className = `badge ${this.mark.kind}`;
-          badge.textContent = this.mark.kind === 'good' ? '✓' : '✕';
-          badge.setAttribute('aria-label', this.mark.kind === 'good' ? 'Correct move' : 'Wrong move');
-          cell.append(badge);
-        }
+        if (this.mark?.sq === sq) this.addBadge(cell, this.mark);
         if (sq === this.selected) cell.classList.add('selected');
         if (col === 0) cell.dataset.rank = String(rank + 1);
         if (row === 7) cell.dataset.file = 'abcdefgh'[file];
@@ -264,7 +277,7 @@ export class BoardView {
     this.endDrag();
     const to = this.squareAt(e.clientX, e.clientY);
     // dropping back on the same square keeps it selected for click-to-move
-    if (to !== from && this.targets.includes(to)) this.play(from, to);
+    if (to !== from && this.targets.includes(to)) this.play(from, to, { x: e.clientX, y: e.clientY });
   }
 
   private moveGhost(e: PointerEvent): void {
@@ -287,12 +300,12 @@ export class BoardView {
     this.paint();
   }
 
-  private play(from: number, to: number): void {
+  private play(from: number, to: number, drop?: Travel['drop']): void {
     if (!this.pos || !this.onMove) return;
     const move = findMove(this.pos, from, to);
     this.select(-1, []);
     if (move === null) return;
-    if (!movePromotion(move)) return this.onMove(move);
+    if (!movePromotion(move)) return this.onMove(move, drop);
     const pos = this.pos;
     const dialog = document.getElementById('promotion') as HTMLDialogElement;
     const options = dialog.querySelector<HTMLElement>('.promotion-options')!;
