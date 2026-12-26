@@ -12,7 +12,7 @@ import { PUZZLES, rating, tier, type Puzzle } from './ui/puzzles';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const boardView = new BoardView($('board'));
-const sample = $<HTMLSelectElement>('sample');
+const sample = $<HTMLInputElement>('sample');
 const solveBtn = $<HTMLButtonElement>('solve');
 const hintBtn = $<HTMLButtonElement>('hint');
 const stopBtn = $<HTMLButtonElement>('stop');
@@ -59,14 +59,14 @@ let gradeWorker: Worker | null = null;
 let gradeRequest = 0;
 const npcToggle = $<HTMLInputElement>('npc');
 
-// Keep the selector and map in the same global difficulty order.
-for (const i of PUZZLES.keys()) {
-  sample.append(new Option(`#${i + 1}`, String(i)));
-}
+const jump = $<HTMLFormElement>('puzzle-jump');
+sample.title = `Enter a puzzle number from 1 to ${PUZZLES.length} and press Enter`;
 
-const practiceOption = new Option('New', 'practice');
-practiceOption.hidden = practiceOption.disabled = true;
-sample.append(practiceOption);
+function showPuzzleNumber(): void {
+  sample.value = practice ? '' : String(rankedIndex + 1);
+  sample.placeholder = activeDate ? 'Daily' : 'New';
+  sample.setCustomValidity('');
+}
 
 // Only distinct, unassisted solves count in the current run.
 const streakKey = 'chess-solver:streak';
@@ -510,7 +510,7 @@ function stopTimer(finished = false): void {
   }
   if (finished) recordResult(true);
   if (finished && !practice && timerHandle !== null) {
-    const index = Number(sample.value);
+    const index = rankedIndex;
     completed.add(PUZZLES[index].fen);
     try { localStorage.setItem(storageKey, JSON.stringify([...completed])); } catch { /* Session only. */ }
     renderTrail(index);
@@ -525,12 +525,11 @@ function stopTimer(finished = false): void {
 
 function loadPuzzle(i: number, fresh: Puzzle | null = null, date?: string): void {
   activeDate = date;
-  practiceOption.text = date ? 'Daily' : 'New';
   eligible = true;
   rankedIndex = i;
   practice = fresh;
   const p = fresh ?? PUZZLES[i];
-  sample.value = fresh ? 'practice' : String(i);
+  showPuzzleNumber();
   renderTrail(i);
   puzzleMateIn = p.mateIn ?? null;
   materialPuzzle = p.kind === 'material';
@@ -615,8 +614,33 @@ start.onclick = generate;
 dialog.oncancel = stopGeneration;
 $('gen-cancel').onclick = () => { stopGeneration(); dialog.close(); };
 
-sample.onchange = () => {
-  loadPuzzle(Number(sample.value));
+sample.onfocus = () => sample.select();
+sample.oninput = () => sample.setCustomValidity('');
+sample.onkeydown = e => {
+  if (e.key === 'Escape') {
+    showPuzzleNumber();
+    sample.blur();
+  }
+};
+jump.addEventListener('focusout', () => {
+  // Allow focus to move to the submit button before discarding an unfinished edit.
+  window.setTimeout(() => {
+    if (!jump.contains(document.activeElement)) showPuzzleNumber();
+  }, 0);
+});
+jump.onsubmit = e => {
+  e.preventDefault();
+  const value = sample.value.trim();
+  const number = Number(value);
+  if (!/^\d+$/.test(value) || number < 1 || number > PUZZLES.length) {
+    sample.setCustomValidity(`Enter a whole number from 1 to ${PUZZLES.length}.`);
+    sample.reportValidity();
+    sample.select();
+    return;
+  }
+  if (practice || number !== rankedIndex + 1) loadPuzzle(number - 1);
+  else showPuzzleNumber();
+  sample.blur();
 };
 function nextPuzzle(): void {
   if (activeDate) {
@@ -665,7 +689,7 @@ $('flip').onclick = () => {
   draw();
 };
 document.addEventListener('keydown', (e) => {
-  if (dialog.open || e.target instanceof HTMLSelectElement || $('promotion').hasAttribute('open')) return;
+  if (dialog.open || e.target === sample || e.target instanceof HTMLSelectElement || $('promotion').hasAttribute('open')) return;
   if (e.key === 'ArrowLeft') goTo(frame - 1);
   if (e.key === 'ArrowRight') goTo(frame + 1);
 });

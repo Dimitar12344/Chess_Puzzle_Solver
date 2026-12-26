@@ -72,6 +72,27 @@ async function smoke() {
       }
       throw Error('Missing ' + selector);
     }
+    const enterNumber = async (value, key = '\uE007') => {
+      await run("const field = document.querySelector('#sample'); field.focus(); field.select()");
+      const actions = [...value + key].flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
+      await request(session + '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
+    };
+    const active = () => run("return document.querySelector('#trail [aria-current]').textContent");
+    await enterNumber('552');
+    if (await active() !== '552') throw Error('Could not open last puzzle');
+    for (const wrong of ['0', '553', '2.5', 'abc']) {
+      await enterNumber(wrong);
+      if (await active() !== '552' || await run("return document.querySelector('#sample').validity.valid"))
+        throw Error('Invalid puzzle number accepted: ' + wrong);
+    }
+    await enterNumber('7', '\uE00C');
+    if (await run("return document.querySelector('#sample').value") !== '552') throw Error('Escape failed');
+    await enterNumber('6', '');
+    await run("document.querySelector('#puzzle-jump button').click()");
+    if (await active() !== '6') throw Error('Go button failed');
+    await enterNumber('1');
+    if (await active() !== '1') throw Error('Could not return to puzzle 1');
+    console.log('Puzzle number entry, bounds, Escape and Go button passed');
     await verifyStreak(0);
     await draw(0, 0, 0);
     await draw(112, 112, 0); // click-to-move Ra8#
@@ -147,7 +168,7 @@ async function smoke() {
                   el('sample').value, el('status').textContent];
         `);
         if (busy && i < 199) continue;
-        if (open || selected !== 'practice' || !status.includes('Stockfish')) throw Error(mode + ' ' + message);
+        if (open || selected !== '' || !status.includes('Stockfish')) throw Error(mode + ' ' + message);
         console.log('Verified browser practice', mode, status);
         break;
       }

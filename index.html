@@ -86,7 +86,12 @@
             <label for="sample">Puzzle</label>
             <label for="difficulty">Difficulty</label>
             <label for="puzzle-name">Name</label>
-            <select id="sample" aria-label="Puzzle number" aria-describedby="difficulty puzzle-name"></select>
+            <form id="puzzle-jump" novalidate>
+              <input id="sample" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="Puzzle number" />
+              <button type="submit" aria-label="Go to puzzle" title="Go to puzzle">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+              </button>
+            </form>
             <output id="difficulty" for="sample"></output>
             <output id="puzzle-name" for="sample"></output>
           </div>
