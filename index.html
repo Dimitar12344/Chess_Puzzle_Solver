@@ -53,6 +53,13 @@
 
       <section class="panel">
         <header>
+          <span class="streak" role="status" title="Consecutive correct puzzles. A wrong move resets the streak. Hints, solutions and repeats don't add points.">
+            <svg width="20" height="23" viewBox="0 0 24 28" aria-hidden="true">
+              <path fill="currentColor" d="M12 1c1 6-5 8-4 14-2-1-3-3-3-5C-2 20 5 27 12 27s12-7 9-15c-1 2-2 3-3 3 2-6-2-11-6-14Z"/>
+              <path fill="#fff3d5" d="M12 25c-4 0-5-4-3-7l1 2c0-3 2-4 3-7 1 4 4 5 3 9-1 2-2 3-4 3Z"/>
+            </svg>
+            <span id="streak">0</span>
+          </span>
           <h1><svg width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M4 7h7a5 5 0 1 1 9 0h6v7a5 5 0 1 1 0 9v6h-8a4 4 0 1 0-7 0H3v-8a4 4 0 1 0 0-7V8Z"/></svg>Puzzles</h1>
           <span id="timer" class="timer" role="timer" aria-label="Elapsed puzzle time">0:00</span>
         </header>
@@ -102,7 +109,7 @@
 
     <dialog id="generator" aria-labelledby="gen-title">
       <h2 id="gen-title">Generate a puzzle</h2>
-      <p>Play a fresh position outside the ranked path. Your saved progress stays the same.</p>
+      <p>Play a fresh position outside the ranked path. Your ladder progress stays the same. Streaks still count.</p>
       <label for="gen-mode">Challenge</label>
       <select id="gen-mode">
         <option value="short">Quick checkmate</option>

@@ -59,6 +59,44 @@ async function smoke() {
     await run("document.querySelector('#flip').click(); document.querySelector('#reset').click()");
     await checkMarks(0, 0);
     console.log('Board annotations passed in Chrome');
+
+    const click = id => run('document.getElementById(arguments[0]).click()', id);
+    async function verifyStreak(count) {
+      const actual = await run("return document.getElementById('streak').textContent");
+      if (actual !== String(count)) throw Error(`Expected streak ${count}, got ${actual}`);
+    }
+    async function waitFor(selector) {
+      for (let i = 0; i < 100; i++) {
+        if (await run('return !!document.querySelector(arguments[0])', selector)) return;
+        await wait(50);
+      }
+      throw Error('Missing ' + selector);
+    }
+    await verifyStreak(0);
+    await draw(0, 112, 0); // Ra8#
+    await verifyStreak(1);
+    await click('reset');
+    await draw(0, 112, 0);
+    await verifyStreak(1);
+    await request(session + '/refresh', {});
+    await verifyStreak(1);
+    await click('hint');
+    await waitFor('.sq.hint');
+    await draw(19, 3, 0); // ...Rd1# with a hint
+    await waitFor('#banner:not([hidden])');
+    await verifyStreak(1);
+    await click('reset');
+    await draw(19, 3, 0);
+    await verifyStreak(2);
+    await click('reset');
+    await draw(19, 35, 0); // ...Rd3 misses mate
+    await waitFor('.sq.bad');
+    await verifyStreak(0);
+    await click('reset');
+    await click('solve');
+    await waitFor('#banner:not([hidden])');
+    await verifyStreak(0);
+    console.log('Streak credit, repeat, reload, hint, wrong move and solution checks passed');
     for (const mode of ['short', 'long', 'material']) {
       await run(`
         document.querySelector('#generate').click();

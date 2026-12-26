@@ -51,6 +51,34 @@ const practiceOption = new Option('New', 'practice');
 practiceOption.hidden = practiceOption.disabled = true;
 sample.append(practiceOption);
 
+// Only distinct, unassisted solves count in the current run.
+const streakKey = 'chess-solver:streak';
+const streak = new Set<string>();
+let eligible = true;
+try {
+  const saved: unknown = JSON.parse(localStorage.getItem(streakKey) ?? '[]');
+  if (Array.isArray(saved)) {
+    for (const fen of saved) if (typeof fen === 'string' && fen.length) streak.add(fen);
+  }
+} catch { /* Local storage may be disabled. */ }
+
+function displayStreak(): void {
+  const counter = $('streak');
+  counter.textContent = String(streak.size);
+  counter.setAttribute('aria-label', `Current streak: ${streak.size} correct in a row`);
+  counter.parentElement?.classList.toggle('empty', !streak.size);
+}
+
+function recordResult(correct: boolean): void {
+  if (timerHandle === null) return;
+  if (!correct) streak.clear();
+  else if (eligible) streak.add((practice ?? PUZZLES[rankedIndex]).fen);
+  eligible = false;
+  displayStreak();
+  try { localStorage.setItem(streakKey, JSON.stringify([...streak])); } catch { /* Session only. */ }
+}
+displayStreak();
+
 // Use positions rather than list numbers so progress survives puzzle reordering.
 const storageKey = 'chess-solver:completed';
 const completed = new Set<string>();
@@ -267,6 +295,7 @@ function materialWon(): boolean {
 
 function setMark(k: number, mark: Mark): void {
   if (!frames[k]) return;
+  if (mark.kind === 'bad') recordResult(false);
   frames[k].mark = mark;
   if (k === frame) draw();
 }
@@ -369,6 +398,7 @@ function showHint(san?: string): void {
     return;
   }
   const from = moveFrom(move);
+  eligible = false;
   boardView.showHint(from);
   statusEl.textContent = `Try the piece on ${squareName(from)}.`;
 }
@@ -454,6 +484,7 @@ function startTimer(): void {
 }
 
 function stopTimer(finished = false): void {
+  if (finished) recordResult(true);
   if (finished && !practice && timerHandle !== null) {
     const index = Number(sample.value);
     completed.add(PUZZLES[index].fen);
@@ -469,6 +500,7 @@ function stopTimer(finished = false): void {
 }
 
 function loadPuzzle(i: number, fresh: Puzzle | null = null): void {
+  eligible = true;
   rankedIndex = i;
   practice = fresh;
   const p = fresh ?? PUZZLES[i];
