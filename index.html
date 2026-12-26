@@ -99,23 +99,29 @@
             <button id="solve" title="Play the next solution move">Solution</button>
             <button id="stop" disabled>Stop</button>
           </div>
+          <div class="challenges">
+          <button id="daily" aria-haspopup="dialog" title="Daily puzzle · New at midnight Toronto time">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
+            Daily puzzle <span id="daily-date"></span>
+          </button>
           <button id="generate" aria-haspopup="dialog">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m10 4 2.6 6.4L19 13l-6.4 2.6L10 22l-2.6-6.4L1 13l6.4-2.6Z M19 1l1.2 3.8L24 6l-3.8 1.2L19 11l-1.2-3.8L14 6l3.8-1.2Z"/></svg>
             Generate puzzle
           </button>
+          </div>
         </footer>
       </section>
     </main>
 
     <dialog id="generator" aria-labelledby="gen-title">
       <h2 id="gen-title">Generate a puzzle</h2>
-      <p>Play a fresh position outside the ranked path. Your ladder progress stays the same. Streaks still count.</p>
-      <label for="gen-mode">Challenge</label>
+      <p id="gen-description">Play a fresh position outside the ranked path. Your ladder progress stays the same. Streaks still count.</p>
+      <div id="gen-options"><label for="gen-mode">Challenge</label>
       <select id="gen-mode">
         <option value="short">Quick checkmate</option>
         <option value="long" selected>Deeper checkmate</option>
         <option value="material">Win material</option>
-      </select>
+      </select></div>
       <p id="gen-status" role="status">Stockfish checks each position before you play.</p>
       <div class="actions">
         <button id="gen-cancel">Cancel</button>

@@ -1,9 +1,10 @@
+import { dailyCandidates } from './daily';
 import { candidates, type Mode } from './generate';
 import { Uci, agrees } from './uci';
 import { Position } from '../engine/position';
 import { parseMove, toUci } from '../engine/notation';
 
-interface Request { mode: Mode; excluded: string[]; engineUrl: string }
+interface Request { date?: string; mode: Mode; excluded: string[]; engineUrl: string }
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const fish = new Worker(data.engineUrl);
   const engine = new Uci(cmd => fish.postMessage(cmd));
@@ -12,7 +13,8 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     await engine.init();
     self.postMessage({ status: 'Looking for a unique solution…' });
-    for (const item of candidates(data.mode, new Set(data.excluded))) {
+    const pool = data.date ? dailyCandidates(data.date) : candidates(data.mode, new Set(data.excluded));
+    for (const item of pool) {
       const { puzzle, key, line } = item;
       self.postMessage({ status: 'Checking the position with Stockfish…' });
       const analysis = await engine.analyse(puzzle.fen, 12);

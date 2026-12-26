@@ -4,6 +4,7 @@ import { Position } from './engine/position';
 import { WIN_MARGIN, materialBalance } from './solver/tactics';
 import type { WorkerMessage, WorkerRequest } from './solver/worker';
 import { BoardView, type Highlight, type Mark } from './ui/board';
+import { dailyDate, dailyLabel } from './ui/daily-date';
 import { setupCustomize } from './ui/customize';
 import { PUZZLES, rating, tier, type Puzzle } from './ui/puzzles';
 
@@ -37,6 +38,21 @@ let npcRequest = 0;
 let puzzleMateIn: number | null = null;
 let materialPuzzle = false;
 let practice: Puzzle | null = null;
+let activeDate: string | undefined;
+const dailyKey = 'chess-solver:daily-solved';
+let solvedDate = '';
+try { solvedDate = localStorage.getItem(dailyKey) ?? ''; } catch { /* Session only. */ }
+
+function refreshDaily(): void {
+  const today = dailyDate();
+  const solved = solvedDate === today;
+  $('daily-date').textContent = solved ? '✓' : dailyLabel(today);
+  $('daily').classList.toggle('solved', solved);
+  $('daily').setAttribute('aria-label', `Daily puzzle for ${dailyLabel(today)}${solved ? ', solved' : ''}`);
+}
+refreshDaily();
+window.setInterval(refreshDaily, 30000);
+window.addEventListener('focus', refreshDaily);
 let rankedIndex = 0;
 let gradeWorker: Worker | null = null;
 let gradeRequest = 0;
@@ -97,7 +113,7 @@ function renderTrail(index: number): void {
   progress.value = completed.size;
   $('puzzle-count').textContent = `${completed.size} / ${PUZZLES.length} solved`;
   const active = practice ?? PUZZLES[index];
-  $('tier').textContent = practice ? "Practice" : tier(active);
+  $('tier').textContent = activeDate ? 'Daily · ' + dailyLabel(activeDate) : practice ? 'Practice' : tier(active);
   $('difficulty').textContent = `${rating(active)}/10`;
   $('puzzle-name').textContent = active.name;
   const first = index - index % stops.length;
@@ -484,6 +500,11 @@ function startTimer(): void {
 }
 
 function stopTimer(finished = false): void {
+  if (finished && activeDate && timerHandle !== null && frame >= 7 && activeDate > solvedDate) {
+    solvedDate = activeDate;
+    try { localStorage.setItem(dailyKey, solvedDate); } catch { /* Session only. */ }
+    refreshDaily();
+  }
   if (finished) recordResult(true);
   if (finished && !practice && timerHandle !== null) {
     const index = Number(sample.value);
@@ -499,7 +520,9 @@ function stopTimer(finished = false): void {
   }
 }
 
-function loadPuzzle(i: number, fresh: Puzzle | null = null): void {
+function loadPuzzle(i: number, fresh: Puzzle | null = null, date?: string): void {
+  activeDate = date;
+  practiceOption.text = date ? 'Daily' : 'New';
   eligible = true;
   rankedIndex = i;
   practice = fresh;
@@ -511,7 +534,7 @@ function loadPuzzle(i: number, fresh: Puzzle | null = null): void {
   loadFen(p.fen);
   const side = frames[0].pos.turn === BLACK ? 'Black' : 'White';
   $('side').classList.toggle('black', side === 'Black');
-  statusEl.textContent = `${side} to move.` + (practice ? ' Verified by Stockfish.' : '');
+  statusEl.textContent = `${side} to move.` + (activeDate ? ' Find the forced checkmate.' : practice ? ' Verified by Stockfish.' : '');
   startTimer();
 }
 
@@ -521,6 +544,20 @@ const start = $<HTMLButtonElement>('gen-start');
 const message = $('gen-status');
 const seen = new Set(PUZZLES.map(p => p.fen.split(' ')[0]));
 let lastMode = mode.value;
+let requestedDay: string | undefined;
+const practiceDescription = $('gen-description').textContent;
+
+function openGenerator(date?: string): void {
+  requestedDay = date;
+  $('gen-title').textContent = date ? 'Daily puzzle · ' + dailyLabel(date) : 'Generate a puzzle';
+  $('gen-description').textContent = date
+    ? 'Find a forced checkmate. No defense allows a finish in fewer than four of your moves. New at midnight Toronto time.'
+    : practiceDescription;
+  $('gen-options').hidden = !!date;
+  start.textContent = date ? 'Retry' : 'Generate';
+  message.textContent = 'Stockfish checks each position before you play.';
+  dialog.showModal();
+}
 let generator: Worker | null = null;
 let deadline: number | undefined;
 
@@ -550,13 +587,13 @@ function generate(): void {
       if (data.error) return fail(data.error);
       if (data.status) { message.textContent = data.status; return; }
       stopGeneration();
-      lastMode = mode.value;
+      if (!requestedDay) lastMode = mode.value;
       seen.add(data.puzzle.fen.split(' ')[0]);
       dialog.close();
-      loadPuzzle(rankedIndex, { ...data.puzzle, estimate: data.score });
+      loadPuzzle(rankedIndex, { ...data.puzzle, estimate: data.score }, requestedDay);
     };
     worker.postMessage({
-      mode: mode.value, excluded: [...seen],
+      date: requestedDay, mode: mode.value, excluded: requestedDay ? [] : [...seen],
       engineUrl: new URL('engine/stockfish-18-lite-single.js', document.baseURI).href,
     });
   } catch {
@@ -565,9 +602,11 @@ function generate(): void {
   }
 }
 
-$('generate').onclick = () => {
-  message.textContent = 'Stockfish checks each position before you play.';
-  dialog.showModal();
+$('generate').onclick = () => openGenerator();
+$('daily').onclick = () => {
+  refreshDaily();
+  openGenerator(dailyDate());
+  generate();
 };
 start.onclick = generate;
 dialog.oncancel = stopGeneration;
@@ -577,9 +616,13 @@ sample.onchange = () => {
   loadPuzzle(Number(sample.value));
 };
 function nextPuzzle(): void {
+  if (activeDate) {
+    loadPuzzle(rankedIndex);
+    return;
+  }
   if (practice) {
     mode.value = lastMode;
-    dialog.showModal();
+    openGenerator();
     generate();
     return;
   }
@@ -610,7 +653,7 @@ stopBtn.onclick = () => {
   cancelSearch();
   statusEl.textContent = 'Stopped.';
 };
-$('reset').onclick = () => loadPuzzle(rankedIndex, practice);
+$('reset').onclick = () => loadPuzzle(rankedIndex, practice, activeDate);
 hintBtn.onclick = () => solve(true);
 $('prev').onclick = () => goTo(frame - 1);
 $('next').onclick = () => goTo(frame + 1);

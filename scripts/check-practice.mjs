@@ -97,6 +97,22 @@ async function smoke() {
     await waitFor('#banner:not([hidden])');
     await verifyStreak(0);
     console.log('Streak credit, repeat, reload, hint, wrong move and solution checks passed');
+    const ladder = await run("return document.querySelector('#progress').value");
+    await click('daily');
+    await waitFor('#generator:not([open])');
+    if (!(await run("return document.querySelector('#tier').textContent.startsWith('Daily')")))
+      throw Error('Daily puzzle did not open');
+    for (let turn = 1; turn <= 4; turn++) {
+      await click('solve');
+      if (turn < 4) await waitFor('#line .mv:nth-of-type(' + turn * 2 + ')');
+      else await waitFor('#banner:not([hidden])');
+    }
+    if (!(await run(`return document.querySelectorAll('#line .mv').length === 7 &&
+      document.querySelector('#progress').value === arguments[0] &&
+      !document.querySelector('#daily').classList.contains('solved')`, ladder)))
+      throw Error('Daily demonstration length or completion credit incorrect');
+    await click('banner-next');
+    console.log('Verified four player moves in the daily puzzle');
     for (const mode of ['short', 'long', 'material']) {
       await run(`
         document.querySelector('#generate').click();

@@ -399,10 +399,20 @@ button.small { padding: 4px 10px; font-size: 0.85rem; margin-top: 8px; align-sel
   #trail button { transition: none; }
 }
 
-#generate {
+.challenges { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; }
+#daily, #generate {
   display: flex; align-items: center; justify-content: center; gap: 7px;
   width: 100%; margin-top: 12px; border-radius: 9px; border: 1px solid #d4e2d5;
   font-size: .92rem; font-weight: 700; color: var(--accent); background: #eff5ed;
+}
+#daily { background: #fff6e6; color: #854717; border-color: #efd6b0; }
+#daily:hover { background: #fbeaca; }
+#daily-date { font-size: .77rem; font-variant-numeric: tabular-nums; }
+#daily.solved { background: #e7efe8; color: var(--accent); border-color: #bfd4c6; }
+@container (max-width: 365px) {
+  .challenges { grid-template-columns: 1fr 1fr; }
+  #daily, #generate { padding-inline: 3px; font-size: .82rem; gap: 4px; }
+  #daily:not(.solved) #daily-date { display: none; }
 }
 #generate:hover { background: #e3efdf; }
 #generator {
